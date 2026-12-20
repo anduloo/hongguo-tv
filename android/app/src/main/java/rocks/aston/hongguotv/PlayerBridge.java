@@ -681,6 +681,6 @@ final class PlayerBridge implements NativePlayerAdapter {
     public void onPause(){background=true;discardQueuedNext(true);clearTimeout();if(session!=null)session.clock.reset();if(player!=null)player.pause();markInactive();}
     public void onResume(){background=false;if(session!=null&&player!=null&&session.wantsPlay){
         if(!preferences.edit().putBoolean("playback_active",Build.VERSION.SDK_INT<=23&&!session.live).commit()){fail(session,"settings",0);return;}
-        player.play();if(!session.firstFrame)armFirstFrameTimeout(session,player);}}}
+        player.play();if(!session.firstFrame)armFirstFrameTimeout(session,player);}}
     public void destroy(){destroyed=true;portraitBackdrop.close();handler.removeCallbacksAndMessages(null);releasePlayer();markInactive();session=null;holder.setVisibility(View.GONE);}
 }
