@@ -230,13 +230,13 @@ func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Requ
 		return out, nil
 	}
 	var up *jsresolver.Error
-	if !errors.As(e, &up) || up.Code != "VIDEO_MODEL_EMPTY" || ctx.Err() != nil {
+	if !errors.As(e, &up) || (up.Code != "VIDEO_MODEL_EMPTY" && up.Code != "VIDEO_MODEL_THROTTLED") || ctx.Err() != nil {
 		return nil, e
 	}
 	// An identity that produced empty models can stay rejected for every later
-	// episode. Refresh it once and retry so the profile path survives identity
-	// throttling the same way the single/legacy paths already do.
-	fresh, refreshErr := r.identity.refreshAfterEmpty(ctx, d)
+	// episode. Rotate immediately and retry once; the shared 10-minute cooldown
+	// would otherwise block the next rotation for the entire viewing session.
+	fresh, refreshErr := r.identity.rotateAfterEmpty(ctx, d)
 	if refreshErr != nil {
 		return nil, e
 	}

@@ -103,7 +103,7 @@ func (s *miniReelSourceSequence) next(ctx context.Context) ([]miniReelOption, er
 	}
 	if !s.profileTried && s.sources.profile != nil {
 		s.profileTried = true
-		attempt, stop := context.WithTimeout(ctx, 3*time.Second)
+		attempt, stop := context.WithTimeout(ctx, 8*time.Second)
 		started := time.Now()
 		options, err := s.sources.profile(attempt, s.vid, s.codecMode, s.contentType)
 		stop()
