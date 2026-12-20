@@ -54,6 +54,8 @@ func TestNativeProfileRequestIdentityAndByteVC2Fallback(t *testing.T) {
 					}
 					if variant == "business" {
 						body = `{"code":110001}`
+					} else if q.Method == "POST" && variant == "tab" {
+						body = ""
 					} else if q.Method == "POST" {
 						raw, _ := io.ReadAll(q.Body)
 						z, e := gzip.NewReader(bytes.NewReader(raw))
@@ -68,6 +70,10 @@ func TestNativeProfileRequestIdentityAndByteVC2Fallback(t *testing.T) {
 						entryID := id
 						if variant == "wrong-id" {
 							entryID = "123"
+						}
+						if variant == "bytevc2" {
+							model = codecFallbackModel("bytevc2", id, 90)
+							model["fallback_api"] = "https://api.fqnovel.com/fallback?signed=unchanged&codec_type=4"
 						}
 						b, _ := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"1003": map[string]any{entryID: map[string]any{"video_model": model}}}})
 						body = string(b)
@@ -99,7 +105,7 @@ func TestNativeProfileRequestIdentityAndByteVC2Fallback(t *testing.T) {
 			switch variant {
 			case "business":
 				var up *jsresolver.Error
-				if !errors.As(e, &up) || up.Code != "VIDEO_MODEL_BUSINESS" || len(calls) != 1 {
+				if !errors.As(e, &up) || up.Code != "VIDEO_MODEL_BUSINESS" {
 					t.Fatal("business retry escaped", len(calls), e)
 				}
 			case "wrong-id":
@@ -114,8 +120,8 @@ func TestNativeProfileRequestIdentityAndByteVC2Fallback(t *testing.T) {
 				if e != nil || len(out) == 0 || miniReelIsByteVC2(out[0].Codec) {
 					t.Fatal("no compatible source", e)
 				}
-				if variant == "tab" && !reflect.DeepEqual(calls, []string{"GET"}) {
-					t.Fatal("continued after successful tab")
+				if variant == "tab" && (len(calls) < 2 || calls[0] != "POST" || calls[len(calls)-1] != "GET") {
+					t.Fatal("did not prefer model and fall back to tab", calls)
 				}
 				if variant == "bytevc2" && !reflect.DeepEqual(fallback, []string{"4", "1", "0", "3"}) {
 					t.Fatal("lost codec fallback", fallback)

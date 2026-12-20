@@ -66,18 +66,23 @@ func TestNativeProfileRotatesIdentityAgainWithinCooldown(t *testing.T) {
 		return miniReelRecoveryDevice(ids[n]), nil
 	})
 	const id = "7704857946630409240"
-	successBody, _ := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"video_model_data": map[string]any{id: map[string]any{"video_model": codecFallbackModel("h265", id, 90)}}}})
+	successBody, _ := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"1003": map[string]any{id: map[string]any{"video_model": codecFallbackModel("h265", id, 90)}}}})
 	var device222Calls atomic.Int32
+	empty := func() *http.Response {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}
+	}
 	r.client = &http.Client{Transport: miniReelTestRoundTripper(func(q *http.Request) (*http.Response, error) {
+		if q.Method == "GET" {
+			return empty(), nil
+		}
 		switch q.URL.Query().Get("device_id") {
 		case "111":
-			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+			return empty(), nil
 		case "222":
-			// Each Resolve tries the two profile hosts once with that identity.
 			if device222Calls.Add(1) == 1 {
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(successBody)))}, nil
 			}
-			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+			return empty(), nil
 		default:
 			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(successBody)))}, nil
 		}
