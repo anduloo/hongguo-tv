@@ -99,16 +99,41 @@ func TestMiniReelPlaybackDeviceCacheRetriesRegistrationFailure(t *testing.T) {
 	}
 }
 
-func TestMiniReelPlaybackDeviceRegistrationIsAnonymousAndInMemory(t *testing.T) {
+func TestMiniReelPlaybackDeviceRegistrationIsAnonymousAndAligned(t *testing.T) {
+	var activation atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/service/2/device_register/" {
-			t.Fatalf("path = %q", r.URL.Path)
+		switch r.URL.Path {
+		case "/service/2/app_alert_check/":
+			activation.Add(1)
+			if r.Method != http.MethodGet || r.URL.Query().Get("device_id") != "1234567890123456789" || r.URL.Query().Get("iid") != "2234567890123456789" ||
+				r.URL.Query().Get("aid") != "8662" || r.URL.Query().Get("version_name") != "7.4.3.32" || r.Header.Get("User-Agent") != miniReelPlaybackRegisterUA {
+				t.Errorf("unexpected activation request: %s %s ua=%q", r.Method, r.URL.String(), r.Header.Get("User-Agent"))
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"message":"success"}`)
+			return
+		case "/service/2/device_register/":
+		default:
+			t.Errorf("unexpected path %q", r.URL.Path)
+			return
 		}
 		if r.Header.Get("Cookie") != "" || r.Header.Get("X-Tt-Token") != "" {
 			t.Fatal("anonymous registration sent account credentials")
 		}
 		if r.URL.Query().Get("device_id") != "" || r.URL.Query().Get("iid") != "" {
 			t.Fatal("registration query included unregistered identity")
+		}
+		if r.Header.Get("User-Agent") != miniReelPlaybackRegisterUA {
+			t.Errorf("registration UA = %q", r.Header.Get("User-Agent"))
+		}
+		for key, want := range map[string]string{
+			"version_name": "7.4.3.32", "version_code": "74332", "device_type": "23127PN0CC",
+			"device_brand": "Xiaomi", "os_version": "14", "os_api": "34", "dpi": "460",
+			"resolution": "1200*2670", "channel": "xiaomi_8662_64",
+		} {
+			if got := r.URL.Query().Get(key); got != want {
+				t.Errorf("registration query %s = %q, want %q", key, got, want)
+			}
 		}
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -126,6 +151,9 @@ func TestMiniReelPlaybackDeviceRegistrationIsAnonymousAndInMemory(t *testing.T) 
 		if !ok {
 			t.Fatal("registration payload header is missing")
 		}
+		if header["app_version"] != "7.4.3.32" || header["device_model"] != "23127PN0CC" || header["os_version"] != "14" || header["channel"] != "xiaomi_8662_64" {
+			t.Errorf("registration payload device = %v/%v/%v/%v", header["app_version"], header["device_model"], header["os_version"], header["channel"])
+		}
 		for _, field := range []string{"phone", "mobile", "phone_number", "mobile_number", "token", "sessionid"} {
 			if _, exists := payload[field]; exists {
 				t.Errorf("anonymous registration payload contains account field %q", field)
@@ -135,7 +163,7 @@ func TestMiniReelPlaybackDeviceRegistrationIsAnonymousAndInMemory(t *testing.T) 
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"device_id_str":"1234567890123456789","install_id_str":"2234567890123456789"}`)
+		_, _ = io.WriteString(w, `{"device_id_str":"1234567890123456789","install_id_str":"2234567890123456789","klink_egdi":"AAIbirw4fjz3pTtD-test-egdi","data":{"store-region":"cn-sh"}}`)
 	}))
 	defer server.Close()
 
@@ -145,6 +173,12 @@ func TestMiniReelPlaybackDeviceRegistrationIsAnonymousAndInMemory(t *testing.T) 
 	}
 	if device.deviceID != "1234567890123456789" || device.installID != "2234567890123456789" || len(device.cdid) != 36 {
 		t.Fatalf("registered device = %#v", device)
+	}
+	if device.egdi != "AAIbirw4fjz3pTtD-test-egdi" || device.cookie == "" {
+		t.Fatalf("registered device egdi/cookie = %q/%q", device.egdi, device.cookie)
+	}
+	if activation.Load() != 1 {
+		t.Fatalf("activation calls = %d, want 1", activation.Load())
 	}
 }
 

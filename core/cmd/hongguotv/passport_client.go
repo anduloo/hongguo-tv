@@ -24,6 +24,7 @@ const passportAPI = "https://api5-normal-lq.fqnovel.com"
 type accountSession struct {
 	DeviceID   string            `json:"device_id"`
 	InstallID  string            `json:"install_id"`
+	KlinkEgdi  string            `json:"klink_egdi,omitempty"`
 	Cookies    map[string]string `json:"cookies"`
 	Token      string            `json:"token,omitempty"`
 	Device     *passportDevice   `json:"device,omitempty"`
