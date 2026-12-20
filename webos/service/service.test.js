@@ -189,7 +189,7 @@ async function run() {
 
   var goMain = fs.readFileSync(path.join(__dirname, '../../core/cmd/hongguotv/main.go'), 'utf8');
   var goRoutes = [];
-  goMain.replace(/mux\.HandleFunc\("([^"]+)"/g, function (_, route) { if (route.indexOf('/api/') === 0 || route.indexOf('/minireel-proxy/') === 0) goRoutes.push(route); return _; });
+  goMain.replace(/\{"(\/(?:api|minireel-proxy)\/[^"]*)",/g, function (_, route) { goRoutes.push(route); return _; });
   assert(goRoutes.length >= 25, 'Go core route inventory should not unexpectedly shrink');
   for (var goIndex = 0; goIndex < goRoutes.length; goIndex++) {
     var goRoute = goRoutes[goIndex];
