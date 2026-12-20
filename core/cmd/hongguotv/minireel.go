@@ -145,6 +145,7 @@ type miniReelDevice struct {
 	installID string
 	cdid      string
 	cookie    string
+	egdi      string
 	openUDID  string
 }
 
@@ -1311,15 +1312,45 @@ func registerMiniReelPlaybackDeviceAtContext(ctx context.Context, deviceBase str
 	client.deviceBase = deviceBase
 	ctx, cancel := context.WithTimeout(ctx, miniReelDeviceTimeout)
 	defer cancel()
-	if err := client.registerDevice(ctx); err != nil {
+	if err := client.registerDeviceMode(ctx, passportRegisterPlayback); err != nil {
 		return miniReelDevice{}, err
 	}
-	return miniReelDevice{
+	registered := miniReelDevice{
 		deviceID:  client.session.DeviceID,
 		installID: client.session.InstallID,
 		cdid:      device.CDID,
 		cookie:    miniReelPlaybackCookieHeader(client.session.Cookies),
-	}, nil
+		egdi:      client.session.KlinkEgdi,
+	}
+	activateMiniReelPlaybackDevice(ctx, client.http, deviceBase, registered)
+	return registered, nil
+}
+
+// Activation mirrors the official app's post-registration alert check. It is
+// best effort: a failed call never blocks playback.
+func activateMiniReelPlaybackDevice(ctx context.Context, httpClient *http.Client, deviceBase string, d miniReelDevice) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if ctx.Err() != nil {
+		return
+	}
+	q := url.Values{
+		"aid": {"8662"}, "app_name": {"novelread"}, "channel": {"xiaomi_8662_64"},
+		"device_id": {d.deviceID}, "iid": {d.installID}, "device_platform": {"android"}, "os": {"android"},
+		"version_code": {"74332"}, "version_name": {"7.4.3.32"}, "_rticket": {strconv.FormatInt(time.Now().UnixMilli(), 10)},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, deviceBase+"/service/2/app_alert_check/?"+q.Encode(), nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("User-Agent", miniReelPlaybackRegisterUA)
+	req.Header.Set("Accept", "application/json")
+	resp, err := miniReelNoRedirectClient(httpClient, 3*time.Second).Do(req)
+	if err != nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
 }
 
 // The video_tab request uses the small set of cookies returned by anonymous

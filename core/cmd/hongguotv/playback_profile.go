@@ -59,7 +59,7 @@ func (r *nativeProfileRuntime) request(ctx context.Context, in resolverwire.Requ
 		gate = r.profile.V5.Gates.Tab
 	}
 	fail := func(code string) error { return &jsresolver.Error{Code: code, Stage: stage} }
-	identity := map[string]string{"device_id": d.deviceID, "iid": d.installID, "cdid": d.cdid, "klink_egdi": ""}
+	identity := map[string]string{"device_id": d.deviceID, "iid": d.installID, "cdid": d.cdid, "klink_egdi": d.egdi}
 	pairs := r.profile.Query(identity, in.VID, tab)
 	var body []byte
 	if !tab {
@@ -106,6 +106,9 @@ func (r *nativeProfileRuntime) request(ctx context.Context, in resolverwire.Requ
 	}
 	req.Header.Set("User-Agent", gate.UserAgent)
 	req.Header.Set("Accept", "application/json")
+	if d.cookie != "" {
+		req.Header.Set("Cookie", d.cookie)
+	}
 	if !tab {
 		req.Header.Set("Content-Type", "application/json; charset=utf-8")
 		req.Header.Set("Content-Encoding", "gzip")

@@ -144,11 +144,26 @@ func (d *passportDevice) payload(stamp int64) []byte {
 	return b
 }
 
+type passportRegisterMode int
+
+const (
+	passportRegisterAccount passportRegisterMode = iota
+	passportRegisterSingle
+	passportRegisterPlayback
+)
+
 func (c *passportClient) registerDevice(ctx context.Context) (err error) {
-	return c.registerDeviceProfile(ctx, false)
+	return c.registerDeviceMode(ctx, passportRegisterAccount)
 }
 
 func (c *passportClient) registerDeviceProfile(ctx context.Context, singlePlayback bool) (err error) {
+	if singlePlayback {
+		return c.registerDeviceMode(ctx, passportRegisterSingle)
+	}
+	return c.registerDeviceMode(ctx, passportRegisterAccount)
+}
+
+func (c *passportClient) registerDeviceMode(ctx context.Context, mode passportRegisterMode) (err error) {
 	started := time.Now()
 	diagnostic := playbackPreparationDiagnostic{Code: "DEVICE_REGISTER_FAILED", Stage: "device_register"}
 	defer func() { err = finishPlaybackPreparation(err, diagnostic, started) }()
@@ -165,16 +180,23 @@ func (c *passportClient) registerDeviceProfile(ctx context.Context, singlePlayba
 		return errors.New("设备加密参数生成失败")
 	}
 	payload := c.session.Device.payload(stamp)
-	if singlePlayback {
+	q := passportQuery(c.session)
+	ua := defaultHongguoUA
+	switch mode {
+	case passportRegisterSingle:
 		payload = miniReelSingleDevicePayload(c.session.Device, stamp)
+		q = miniReelSingleDeviceQuery(miniReelDevice{cdid: c.session.Device.CDID, openUDID: c.session.Device.OpenUDID})
+		ua = miniReelSingleUA
+	case passportRegisterPlayback:
+		// Anonymous playback registration mirrors the device and app version of
+		// the V5 profile requests so both stages present one consistent device.
+		payload = miniReelPlaybackDevicePayload(c.session.Device, stamp)
+		q = miniReelPlaybackDeviceQuery(c.session.Device)
+		ua = miniReelPlaybackRegisterUA
 	}
 	body, err := passportTTEncrypt(payload, seed[:])
 	if err != nil {
 		return errors.New("设备注册请求生成失败")
-	}
-	q := passportQuery(c.session)
-	if singlePlayback {
-		q = miniReelSingleDeviceQuery(miniReelDevice{cdid: c.session.Device.CDID, openUDID: c.session.Device.OpenUDID})
 	}
 	q.Del("device_id")
 	q.Del("iid")
@@ -187,7 +209,7 @@ func (c *passportClient) registerDeviceProfile(ctx context.Context, singlePlayba
 		return errors.New("设备注册地址无效")
 	}
 	for k, v := range map[string]string{
-		"User-Agent": defaultHongguoUA, "Content-Type": "application/octet-stream;tt-data=a", "Accept": "application/json; charset=utf-8,application/x-protobuf",
+		"Content-Type": "application/octet-stream;tt-data=a", "Accept": "application/json; charset=utf-8,application/x-protobuf",
 		"Content-Encoding": "gzip", "X-Tt-Request-Tag": "t=0;n=1", "Log-Encode-Type": "gzip", "Lc": "102", "Sdk-Version": "2",
 		"Passport-Sdk-Version": "60755", "Passport-Sdk-Settings": "device_transfer_s_0,device_transfer_ab_1", "X-SS-DP": "8662", "X-Vc-Bdturing-Sdk-Version": "4.0.3.cn",
 		"X-Tt-Store-Region": "cn", "X-Tt-Store-Region-Src": "did", "X-Khronos": strconv.FormatInt(now.Unix(), 10),
@@ -195,9 +217,7 @@ func (c *passportClient) registerDeviceProfile(ctx context.Context, singlePlayba
 	} {
 		r.Header.Set(k, v)
 	}
-	if singlePlayback {
-		r.Header.Set("User-Agent", miniReelSingleUA)
-	}
+	r.Header.Set("User-Agent", ua)
 	m := md5.Sum(body)
 	r.Header.Set("X-SS-STUB", hex.EncodeToString(m[:]))
 	nonce, err := protocolRandom()
@@ -255,6 +275,14 @@ func (c *passportClient) registerDeviceProfile(ctx context.Context, singlePlayba
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	egdi := asString(p["klink_egdi"])
+	if data, ok := p["data"].(map[string]any); ok && egdi == "" {
+		egdi = asString(data["klink_egdi"])
+	}
+	if len(egdi) > 8192 {
+		egdi = ""
+	}
+	c.session.KlinkEgdi = egdi
 	c.session.DeviceID, c.session.InstallID, c.session.Registered = did, iid, true
 	for _, cookie := range resp.Cookies() {
 		switch cookie.Name {
