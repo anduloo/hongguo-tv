@@ -181,29 +181,82 @@ func (r *nativeProfileRuntime) request(ctx context.Context, in resolverwire.Requ
 	}
 	return result, nil
 }
+
+// Candidate hosts for the V5 model gate. The video_tab hosts belong to the same
+// upstream family; trying them after the configured model host keeps a single
+// host-side rejection from exhausting every model route.
+func (r *nativeProfileRuntime) modelHosts() []string {
+	gate := r.profile.V5.Gates.Model
+	hosts := []string{}
+	if gate.Host != "" {
+		hosts = append(hosts, gate.Host)
+	}
+	for _, host := range r.profile.V5.Gates.Tab.Hosts {
+		if host == "" {
+			continue
+		}
+		duplicate := false
+		for _, existing := range hosts {
+			if existing == host {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
+}
+
+func nativeProfileEmptyModel(err error) bool {
+	var upstream *jsresolver.Error
+	return errors.As(err, &upstream) && (upstream.Code == "VIDEO_MODEL_EMPTY" || upstream.Code == "VIDEO_MODEL_THROTTLED")
+}
+
 func (r *nativeProfileRuntime) resolveWithDevice(ctx context.Context, in resolverwire.Request, d miniReelDevice) ([]resolverwire.Option, error) {
-	// Keep video_tab first. The JSON chooses existing hosts, not executable control flow.
-	for _, h := range r.profile.V5.Gates.Tab.Hosts {
-		out, e := r.request(ctx, in, d, true, h)
-		if e == nil {
+	// Prefer the V5 model POST gate: it returns the complete definition list,
+	// while video_tab can degrade to a single 1080P option. Try every allowed
+	// route before giving up so one gate's rejection never hides a working one.
+	var emptyErr, otherErr error
+	record := func(err error) {
+		if nativeProfileEmptyModel(err) {
+			if emptyErr == nil {
+				emptyErr = err
+			}
+			return
+		}
+		if otherErr == nil {
+			otherErr = err
+		}
+	}
+	for _, host := range r.modelHosts() {
+		out, err := r.request(ctx, in, d, false, host)
+		if err == nil {
 			return out, nil
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		var up *jsresolver.Error
-		if errors.As(e, &up) && (up.Code == "VIDEO_MODEL_BUSINESS" || up.Code == "VIDEO_MODEL_THROTTLED") {
-			return nil, e
+		record(err)
+	}
+	for _, host := range r.profile.V5.Gates.Tab.Hosts {
+		out, err := r.request(ctx, in, d, true, host)
+		if err == nil {
+			return out, nil
 		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		record(err)
 	}
-	out, e := r.request(ctx, in, d, false, "")
-	if e == nil {
-		return out, nil
+	if emptyErr != nil {
+		return nil, emptyErr
 	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if otherErr != nil {
+		return nil, otherErr
 	}
-	return nil, e
+	return nil, &jsresolver.Error{Code: "VIDEO_MODEL_EMPTY", Stage: "multi_video_model"}
 }
 func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Request) ([]resolverwire.Option, error) {
 	if !miniReelIDRE.MatchString(in.VID) {
@@ -229,8 +282,7 @@ func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Requ
 	if e == nil {
 		return out, nil
 	}
-	var up *jsresolver.Error
-	if !errors.As(e, &up) || (up.Code != "VIDEO_MODEL_EMPTY" && up.Code != "VIDEO_MODEL_THROTTLED") || ctx.Err() != nil {
+	if !nativeProfileEmptyModel(e) || ctx.Err() != nil {
 		return nil, e
 	}
 	// An identity that produced empty models can stay rejected for every later
