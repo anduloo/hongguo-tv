@@ -1259,15 +1259,20 @@ func miniReelNativeOptionsWithIdentityCacheForContentType(ctx context.Context, v
 }
 
 func registerMiniReelPlaybackDevice() (miniReelDevice, error) {
-	return registerMiniReelPlaybackDeviceAt(passportDeviceAPI)
+	return registerMiniReelPlaybackDeviceAt(miniReelPlaybackRegisterBase)
 }
 
 func registerMiniReelPlaybackDeviceAt(deviceBase string) (miniReelDevice, error) {
 	return registerMiniReelPlaybackDeviceAtContext(context.Background(), deviceBase)
 }
 
+// Anonymous playback identity registration uses the applog host. The passport
+// host (log.snssdk.com) is the account bootstrap path and is currently blocked
+// for anonymous device registration (HTTP 444).
+const miniReelPlaybackRegisterBase = "https://log5-applog-lf.fqnovel.com"
+
 func registerMiniReelPlaybackDeviceContext(ctx context.Context) (miniReelDevice, error) {
-	return registerMiniReelPlaybackDeviceAtContext(ctx, passportDeviceAPI)
+	return registerMiniReelPlaybackDeviceAtContext(ctx, miniReelPlaybackRegisterBase)
 }
 
 func registerMiniReelPlaybackDeviceAtContext(ctx context.Context, deviceBase string) (miniReelDevice, error) {

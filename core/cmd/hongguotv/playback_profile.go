@@ -181,26 +181,7 @@ func (r *nativeProfileRuntime) request(ctx context.Context, in resolverwire.Requ
 	}
 	return result, nil
 }
-func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Request) ([]resolverwire.Option, error) {
-	if !miniReelIDRE.MatchString(in.VID) {
-		return nil, jsresolver.ErrRequest
-	}
-	mode, e := normalizeMiniReelCodecMode(in.CodecMode)
-	if e != nil {
-		return nil, jsresolver.ErrRequest
-	}
-	in.CodecMode = mode
-	in.ContentType, e = normalizeMiniReelContentType(in.ContentType)
-	if e != nil {
-		return nil, jsresolver.ErrRequest
-	}
-	d, e := r.identity.get(ctx)
-	if e != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, &jsresolver.Error{Code: "DEVICE_REGISTER_FAILED", Stage: "device_register"}
-	}
+func (r *nativeProfileRuntime) resolveWithDevice(ctx context.Context, in resolverwire.Request, d miniReelDevice) ([]resolverwire.Option, error) {
 	// Keep video_tab first. The JSON chooses existing hosts, not executable control flow.
 	for _, h := range r.profile.V5.Gates.Tab.Hosts {
 		out, e := r.request(ctx, in, d, true, h)
@@ -223,6 +204,50 @@ func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Requ
 		return nil, ctx.Err()
 	}
 	return nil, e
+}
+func (r *nativeProfileRuntime) Resolve(ctx context.Context, in resolverwire.Request) ([]resolverwire.Option, error) {
+	if !miniReelIDRE.MatchString(in.VID) {
+		return nil, jsresolver.ErrRequest
+	}
+	mode, e := normalizeMiniReelCodecMode(in.CodecMode)
+	if e != nil {
+		return nil, jsresolver.ErrRequest
+	}
+	in.CodecMode = mode
+	in.ContentType, e = normalizeMiniReelContentType(in.ContentType)
+	if e != nil {
+		return nil, jsresolver.ErrRequest
+	}
+	d, e := r.identity.get(ctx)
+	if e != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &jsresolver.Error{Code: "DEVICE_REGISTER_FAILED", Stage: "device_register"}
+	}
+	out, e := r.resolveWithDevice(ctx, in, d)
+	if e == nil {
+		return out, nil
+	}
+	var up *jsresolver.Error
+	if !errors.As(e, &up) || up.Code != "VIDEO_MODEL_EMPTY" || ctx.Err() != nil {
+		return nil, e
+	}
+	// An identity that produced empty models can stay rejected for every later
+	// episode. Refresh it once and retry so the profile path survives identity
+	// throttling the same way the single/legacy paths already do.
+	fresh, refreshErr := r.identity.refreshAfterEmpty(ctx, d)
+	if refreshErr != nil {
+		return nil, e
+	}
+	out, retryErr := r.resolveWithDevice(ctx, in, fresh)
+	if retryErr != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, retryErr
+	}
+	return out, nil
 }
 
 // Automatic native profile updates are independent of the optional JS preference.
