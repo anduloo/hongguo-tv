@@ -226,6 +226,30 @@ func (c *miniReelPlaybackDeviceCache) refreshAfterEmpty(ctx context.Context, fai
 	return pending.wait(ctx)
 }
 
+// rotateAfterEmpty replaces a rejected identity without the shared 10-minute
+// cooldown. The native profile path uses it: upstream can start returning
+// empty V5 responses for an identity after only a few episodes, and a blocked
+// rotation makes every later episode fail until the cooldown expires.
+func (c *miniReelPlaybackDeviceCache) rotateAfterEmpty(ctx context.Context, failed miniReelDevice) (miniReelDevice, error) {
+	if err := ctx.Err(); err != nil {
+		return miniReelDevice{}, err
+	}
+	c.mu.Lock()
+	if pending := c.pending; pending != nil {
+		c.mu.Unlock()
+		return pending.wait(ctx)
+	}
+	if c.ready && c.device != failed {
+		device := c.device
+		c.mu.Unlock()
+		return device, nil
+	}
+	pending := c.startRegistrationLocked()
+	c.mu.Unlock()
+	log.Printf("[minireel] rotating anonymous playback identity after empty playback model")
+	return pending.wait(ctx)
+}
+
 // The registration has its own bounded timeout. One canceled playback request
 // may stop waiting without canceling registration needed by another request.
 func (c *miniReelPlaybackDeviceCache) startRegistrationLocked() *miniReelPlaybackDeviceRegistration {
