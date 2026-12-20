@@ -1,6 +1,5 @@
 package rocks.aston.hongguotv;
 
-import android.graphics.Matrix;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -10,7 +9,6 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.SurfaceView;
-import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
@@ -53,7 +51,6 @@ final class PlayerBridge implements NativePlayerAdapter {
     private final PortraitBackdropCapture portraitBackdrop;
     private final FrameLayout holder;
     private final SharedPreferences preferences;
-    private final TextureView texture;
     private final SurfaceView surface;
     private final View renderView;
     private volatile String diagnostic="{}";
@@ -121,7 +118,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         preferences=web.getContext().getSharedPreferences("doudou_playback",Context.MODE_PRIVATE);
         diagnostic=preferences.getString("last_diagnostics","{}");
         // Standard Android playback starts on WebView; Media3 is the bounded fallback.
-        surface=new SurfaceView(web.getContext());texture=null;renderView=surface;
+        surface=new SurfaceView(web.getContext());renderView=surface;
         renderView.setFocusable(false);holder.addView(renderView,new FrameLayout.LayoutParams(-1,-1));
         holder.setVisibility(View.GONE);handler.postDelayed(progress,500);
         holder.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
@@ -196,8 +193,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         if(destroyed||session!=target)return;
         discardQueuedNext(true);
         target.firstFrame=false;target.clock.reset();videoWidth=videoHeight=0;
-        if(texture!=null)texture.setTransform(new Matrix());
-        else surface.setLayoutParams(new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+        surface.setLayoutParams(new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         ExoPlayer active=ensurePlayer(target);
         if(active==null||session!=target)return;
         active.setVolume(requestedMuted ? 0 : requestedVolume);
@@ -210,8 +206,7 @@ final class PlayerBridge implements NativePlayerAdapter {
             .setMimeType(target.live?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP4).build();
         active.setMediaItem(item,target.position);
         active.prepare();active.setPlayWhenReady(target.wantsPlay&&!background);
-        timeout=()->{if(session==target&&player==active&&currentMediaMatches(target)&&!target.firstFrame&&!background)retry(target,"first_frame_timeout",0);};
-        handler.postDelayed(timeout,25000);
+        armFirstFrameTimeout(target,active);
     }
 
     @JavascriptInterface public boolean supportsEpisodeQueue() {
@@ -300,8 +295,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         if(index>0)active.removeMediaItems(0,index);
         if(next.queuedFrameReceived)renderedFirstFrame(active,next);
         if(next.firstFrame)return;
-        timeout=()->{if(session==next&&player==active&&!next.firstFrame&&!background)retry(next,"first_frame_timeout",0);};
-        handler.postDelayed(timeout,25000);
+        armFirstFrameTimeout(next,active);
     }
     private ExoPlayer ensurePlayer(Session target) {
         if(player!=null&&playerCompatibility==target.compatibility&&playerPcmAudio==target.pcmAudio&&playerLive==target.live&&playerHeaders.equals(target.headers)&&playerForceSoftwareHevc==target.forceSoftwareHevc&&playerHardwareHevc==target.hardwareHevc)return player;
@@ -324,7 +318,7 @@ final class PlayerBridge implements NativePlayerAdapter {
                         configuredTarget.hardwareHevc,hardware,software);
             };
         DefaultRenderersFactory renderers=PlayerRendererPolicy.create(web.getContext(),
-                configuredTarget.forceSoftwareHevc, configuredTarget.pcmAudio, selector);
+                configuredTarget.pcmAudio, selector);
         ExoPlayer.Builder builder=new ExoPlayer.Builder(web.getContext(),renderers)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(source));
         if(configuredTarget.live){
@@ -336,7 +330,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         }
         ExoPlayer active=builder.build();
         player=active;playerCompatibility=target.compatibility;playerPcmAudio=target.pcmAudio;playerLive=target.live;playerForceSoftwareHevc=target.forceSoftwareHevc;playerHardwareHevc=target.hardwareHevc;playerHeaders=new HashMap<>(target.headers);
-        if(surface!=null)active.setVideoSurfaceView(surface);else active.setVideoTextureView(texture);
+        active.setVideoSurfaceView(surface);
         active.setPlaybackParameters(PlaybackParameters.DEFAULT);
         active.setVolume(requestedMuted ? 0 : requestedVolume);
         active.addAnalyticsListener(new AnalyticsListener(){
@@ -600,15 +594,13 @@ final class PlayerBridge implements NativePlayerAdapter {
         if(videoWidth<=0||videoHeight<=0||holder.getWidth()<=0||holder.getHeight()<=0)return;
         float w=holder.getWidth(),h=holder.getHeight(),aspect=videoWidth*pixelRatio/videoHeight;
         float fitW=Math.min(w,h*aspect),fitH=fitW/aspect;
-        if(surface!=null){
-            int targetW=Math.max(1,Math.round(fitW)),targetH=Math.max(1,Math.round(fitH));
-            if(surface.getLayoutParams().width!=targetW||surface.getLayoutParams().height!=targetH)surface.setLayoutParams(new FrameLayout.LayoutParams(targetW,targetH,Gravity.CENTER));
-        }else{Matrix transform=new Matrix();transform.setScale(fitW/w,fitH/h,w/2,h/2);texture.setTransform(transform);}
+        int targetW=Math.max(1,Math.round(fitW)),targetH=Math.max(1,Math.round(fitH));
+        if(surface.getLayoutParams().width!=targetW||surface.getLayoutParams().height!=targetH)surface.setLayoutParams(new FrameLayout.LayoutParams(targetW,targetH,Gravity.CENTER));
     }
     private void updateDiagnostic(Session target,String state){
         if(session!=target)return;
         try{
-            diagnosticFields.put("diagnostic_id",target.diagnosticId).put("state",state).put("surface",surface!=null?"SurfaceView":"TextureView")
+            diagnosticFields.put("diagnostic_id",target.diagnosticId).put("state",state).put("surface","SurfaceView")
                 .put("mode",target.compatibility?"compatibility":"standard")
                 .put("audio_output",target.pcmAudio?"PCM":"system")
                 .put("clock_ratio",target.clock.ratio())
@@ -677,11 +669,18 @@ final class PlayerBridge implements NativePlayerAdapter {
     private static String mediaId(Session target){
         return target.generation+"#"+target.candidate+"#"+target.decoderAttempt;
     }
+    private void armFirstFrameTimeout(Session target,ExoPlayer active){
+        timeout=()->{
+            if(session==target&&player==active&&currentMediaMatches(target)&&!target.firstFrame&&!background)
+                retry(target,"first_frame_timeout",0);
+        };
+        handler.postDelayed(timeout,25000);
+    }
     private void clearTimeout(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}}
-    private void releasePlayer(){discardQueuedNext(true);clearTimeout();ExoPlayer old=player;player=null;playerHeaders=Collections.emptyMap();playerCompatibility=false;playerPcmAudio=false;playerLive=false;playerForceSoftwareHevc=false;playerHardwareHevc=false;if(old!=null){old.setVolume(0);if(surface!=null)old.clearVideoSurfaceView(surface);else old.clearVideoTextureView(texture);old.release();}}
+    private void releasePlayer(){discardQueuedNext(true);clearTimeout();ExoPlayer old=player;player=null;playerHeaders=Collections.emptyMap();playerCompatibility=false;playerPcmAudio=false;playerLive=false;playerForceSoftwareHevc=false;playerHardwareHevc=false;if(old!=null){old.setVolume(0);old.clearVideoSurfaceView(surface);old.release();}}
     public void onPause(){background=true;discardQueuedNext(true);clearTimeout();if(session!=null)session.clock.reset();if(player!=null)player.pause();markInactive();}
     public void onResume(){background=false;if(session!=null&&player!=null&&session.wantsPlay){
         if(!preferences.edit().putBoolean("playback_active",Build.VERSION.SDK_INT<=23&&!session.live).commit()){fail(session,"settings",0);return;}
-        player.play();if(!session.firstFrame){Session target=session;ExoPlayer active=player;timeout=()->{if(session==target&&player==active&&!target.firstFrame)retry(target,"first_frame_timeout",0);};handler.postDelayed(timeout,25000);}}}
+        player.play();if(!session.firstFrame)armFirstFrameTimeout(session,player);}}}
     public void destroy(){destroyed=true;portraitBackdrop.close();handler.removeCallbacksAndMessages(null);releasePlayer();markInactive();session=null;holder.setVisibility(View.GONE);}
 }

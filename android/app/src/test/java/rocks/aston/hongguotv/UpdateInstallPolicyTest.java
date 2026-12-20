@@ -11,6 +11,24 @@ public class UpdateInstallPolicyTest {
                         UpdateInstallPolicy.SESSION}, UpdateInstallPolicy.routes(true));
     }
 
+    @Test public void retryRouteOffersRemainingCandidatesWithoutIndexingPastUnsupportedRoutes() {
+        assertArrayEquals(new String[]{UpdateInstallPolicy.VIEW, UpdateInstallPolicy.INSTALL_PACKAGE,
+                        UpdateInstallPolicy.SESSION},
+                UpdateInstallPolicy.routesFrom(true, UpdateInstallPolicy.VIEW));
+        assertArrayEquals(new String[]{UpdateInstallPolicy.INSTALL_PACKAGE, UpdateInstallPolicy.SESSION},
+                UpdateInstallPolicy.routesFrom(true, UpdateInstallPolicy.INSTALL_PACKAGE));
+        assertArrayEquals(new String[]{UpdateInstallPolicy.SESSION},
+                UpdateInstallPolicy.routesFrom(true, UpdateInstallPolicy.SESSION));
+        assertArrayEquals(new String[]{UpdateInstallPolicy.INSTALL_PACKAGE, UpdateInstallPolicy.SETTINGS},
+                UpdateInstallPolicy.routesFrom(false, UpdateInstallPolicy.INSTALL_PACKAGE));
+        assertArrayEquals(new String[]{UpdateInstallPolicy.VIEW, UpdateInstallPolicy.INSTALL_PACKAGE,
+                        UpdateInstallPolicy.SETTINGS},
+                UpdateInstallPolicy.routesFrom(false, UpdateInstallPolicy.SESSION));
+        assertArrayEquals(new String[]{UpdateInstallPolicy.VIEW, UpdateInstallPolicy.INSTALL_PACKAGE,
+                        UpdateInstallPolicy.SETTINGS},
+                UpdateInstallPolicy.routesFrom(false, ""));
+    }
+
     @Test public void retryAfterReturningFromInstallerOffersTheOtherIntent() {
         assertEquals(UpdateInstallPolicy.INSTALL_PACKAGE, UpdateInstallPolicy.retryRoute(UpdateInstallPolicy.VIEW));
         assertEquals(UpdateInstallPolicy.VIEW, UpdateInstallPolicy.retryRoute(UpdateInstallPolicy.INSTALL_PACKAGE));

@@ -326,7 +326,6 @@ var miniReelIDRE = regexp.MustCompile(`^[0-9]{1,32}$`)
 
 func handleMiniReelMedia(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
-		miniReelApplyCORS(w.Header())
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -375,7 +374,6 @@ func handleMiniReelMedia(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("Accept-Ranges", "bytes")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
-	miniReelApplyCORS(w.Header())
 	http.ServeContent(w, r, name, stat.ModTime(), file)
 }
 
@@ -1334,11 +1332,10 @@ func activateMiniReelPlaybackDevice(ctx context.Context, httpClient *http.Client
 	if ctx.Err() != nil {
 		return
 	}
-	q := url.Values{
-		"aid": {"8662"}, "app_name": {"novelread"}, "channel": {"xiaomi_8662_64"},
-		"device_id": {d.deviceID}, "iid": {d.installID}, "device_platform": {"android"}, "os": {"android"},
-		"version_code": {"74332"}, "version_name": {"7.4.3.32"}, "_rticket": {strconv.FormatInt(time.Now().UnixMilli(), 10)},
-	}
+	q := miniReelDeviceQuery("74332", "7.4.3.32")
+	q.Set("device_id", d.deviceID)
+	q.Set("iid", d.installID)
+	q.Set("_rticket", strconv.FormatInt(time.Now().UnixMilli(), 10))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, deviceBase+"/service/2/app_alert_check/?"+q.Encode(), nil)
 	if err != nil {
 		return
@@ -2702,9 +2699,3 @@ func miniReelToString(value any) string {
 	}
 }
 
-func miniReelApplyCORS(headers http.Header) {
-	headers.Set("Access-Control-Allow-Origin", "*")
-	headers.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
-	headers.Set("Access-Control-Allow-Headers", "Content-Type, Range, If-Range")
-	headers.Set("Access-Control-Expose-Headers", "Accept-Ranges, Content-Length, Content-Range, ETag")
-}

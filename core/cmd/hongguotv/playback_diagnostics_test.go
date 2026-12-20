@@ -109,7 +109,7 @@ func TestPlaybackDiagnosticsPrivateReadOnlyAndRedacted(t *testing.T) {
 		r.RemoteAddr = "127.0.0.1:10000"
 		r.Header.Set("Origin", tt.origin)
 		w := httptest.NewRecorder()
-		s.withCORS(http.HandlerFunc(s.playbackDiagnostics)).ServeHTTP(w, r)
+		s.withLocalGuard(http.HandlerFunc(s.playbackDiagnostics)).ServeHTTP(w, r)
 		if w.Code != tt.expected {
 			t.Fatalf("private/read-only check: %d %s", w.Code, w.Body.String())
 		}

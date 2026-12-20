@@ -64,7 +64,7 @@ test('confirmation defaults to Cancel, restores reset focus, and rechecks the ac
  const context=vm.createContext({Promise,confirmationGeneration:0,confirmOpen:false,confirmAfterClose:null,accountEpoch:1,
   document:{getElementById:q,querySelector:()=>q('reset'),activeElement:q('reset')},
   watchStatisticsOwner:()=>owner,watchStatisticsView:{isOpen:()=>true,reset:async()=>{resets++;return true;}},
-  uiText:(_,fallback)=>fallback,goFocus:node=>context.document.activeElement=node,focusables:()=>Array.from(nodes.values()),
+  uiText:(_,fallback)=>fallback,goFocus:node=>context.document.activeElement=node,focusables:()=>Array.from(nodes.values()),isFocusTarget:node=>Array.from(nodes.values()).includes(node),
   firstContentFocus:()=>q('back'),showNotice(){},flushEndRecommendations(){}});
  vm.runInContext(source.slice(source.indexOf('  function closeConfirmation('),source.indexOf('  function confirmClearLibrary('))+
   source.slice(source.indexOf('  function confirmResetWatchStatistics('),source.indexOf('  var watchStatisticsCollector =')),context);

@@ -20,14 +20,15 @@ test('the Android shell hides the right-side playback menu', () => {
   assert.match(app, /document\.documentElement\.classList\.toggle\('android-shell',\s*androidShell\)/);
 });
 
-test('send-danmaku follows the danmaku toggle in the shared playback controls', () => {
-  const danmaku = html.indexOf('data-action="danmaku"');
-  const send = html.indexOf('data-action="send-danmaku"');
-  const fullscreen = html.indexOf('data-action="fullscreen"', send);
-  const episodes = html.indexOf('data-action="episodes"');
-  assert.ok(danmaku >= 0 && send > danmaku && fullscreen > send);
-  assert.ok(episodes >= 0 && episodes < send);
-  assert.equal((html.match(/data-action="send-danmaku"/g) || []).length, 1);
+test('low-frequency playback actions live behind the more control instead of the primary row', () => {
+  const row = html.slice(html.indexOf('<div class="playback-buttons">'), html.indexOf('<div class="player-status'));
+  assert.ok(row.includes('data-action="more"'));
+  assert.ok(!row.includes('data-action="diagnostics"'));
+  assert.ok(!row.includes('data-action="send-danmaku"'));
+  assert.ok(row.indexOf('data-action="danmaku"') < row.indexOf('data-action="fullscreen"'));
+  assert.ok(row.indexOf('data-action="fullscreen"') < row.indexOf('data-action="more"'));
+  assert.match(app, /item\.dataset\.action === 'more'\) openPlayerOptions\('more', item\)/);
+  assert.match(app, /kind === 'more'[\s\S]*?'diagnostics'[\s\S]*?'send-danmaku'/);
 });
 
 function functionSource(name, nextName) {

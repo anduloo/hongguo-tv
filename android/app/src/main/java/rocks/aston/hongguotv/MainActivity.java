@@ -536,6 +536,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void evalJs(String script) {
+        WebView view = webView;
+        if (view != null) view.evaluateJavascript(script, null);
+    }
+
+    private void sendRemoteKey(int keyCode, boolean repeat) {
+        evalJs("window.HongguoTV && window.HongguoTV.remoteKey(" + keyCode + "," + repeat + ")");
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int verticalBit = event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP ? 1 : event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN ? 2 : 0;
@@ -549,7 +558,7 @@ public class MainActivity extends Activity {
             }
             if (event.getAction() == KeyEvent.ACTION_DOWN && pageReady && webView != null && fallbackNavigation) {
                 routedHorizontalKeys |= horizontalBit;
-                webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.remoteKey(" + event.getKeyCode() + "," + (event.getRepeatCount() > 0) + ")", null);
+                sendRemoteKey(event.getKeyCode(), event.getRepeatCount() > 0);
                 return true;
             }
         }
@@ -564,9 +573,9 @@ public class MainActivity extends Activity {
             boolean pageFocus = webView != null && webView.hasFocus() ||
                     searchNavigationState.routeSearchKey(editing.isSearchEditing());
             if (event.getAction() == KeyEvent.ACTION_DOWN && pageReady && pageFocus &&
-                    InputKeyPolicy.routeVerticalKey(editing.isAccountEditing(), isKeyboardVisible())) {
+                    InputKeyPolicy.routeVerticalKey(editing.isAccountEditing())) {
                 routedVerticalKeys |= verticalBit;
-                webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.remoteKey(" + event.getKeyCode() + "," + (event.getRepeatCount() > 0) + ")", null);
+                sendRemoteKey(event.getKeyCode(), event.getRepeatCount() > 0);
                 return true;
             }
         }
@@ -578,13 +587,13 @@ public class MainActivity extends Activity {
             }
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && pageReady && webView != null && fallbackNavigation) {
                 routedConfirmKeys |= confirmBit;
-                webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.remoteKey(" + event.getKeyCode() + ",false)", null);
+                sendRemoteKey(event.getKeyCode(), false);
                 return true;
             }
         }
         if (InputKeyPolicy.routePlaybackMenuKey(playbackPageActive, event.getKeyCode())) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && pageReady && webView != null) {
-                webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.togglePlaybackCommandMenu()", null);
+                evalJs("window.HongguoTV && window.HongguoTV.togglePlaybackCommandMenu()");
             }
             return true;
         }
@@ -603,7 +612,7 @@ public class MainActivity extends Activity {
         if (command != null && webView != null) {
             if (event.getAction() == KeyEvent.ACTION_DOWN &&
                     (event.getRepeatCount() == 0 || "forward".equals(command) || "rewind".equals(command))) {
-                webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.mediaCommand('" + command + "')", null);
+                evalJs("window.HongguoTV && window.HongguoTV.mediaCommand('" + command + "')");
             }
             return true;
         }
@@ -700,7 +709,7 @@ public class MainActivity extends Activity {
     private void completeAccountEditing() {
         if (inputEditingState.finishAccount() != InputEditingState.Target.ACCOUNT) return;
         if (!destroyed && pageReady && webView != null) {
-            webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.finishAccountEditing()", null);
+            evalJs("window.HongguoTV && window.HongguoTV.finishAccountEditing()");
         }
     }
 
@@ -712,7 +721,7 @@ public class MainActivity extends Activity {
         InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (keyboard != null && webView != null) keyboard.hideSoftInputFromWindow(webView.getWindowToken(), 0);
         if (returnFocusToSearchActions && wasEditing && pageReady && webView != null) {
-            webView.evaluateJavascript("window.HongguoTV && window.HongguoTV.finishSearchEditing()", null);
+            evalJs("window.HongguoTV && window.HongguoTV.finishSearchEditing()");
         }
         scheduleFullscreen();
     }

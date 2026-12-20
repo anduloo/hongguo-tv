@@ -1413,6 +1413,7 @@
     ,'ui.readingRecommendations': '正在读取推荐'
     ,'ui.recommendationFailed': '推荐加载失败'
     ,'ui.reselectChannelRetry': '，重新选择频道可重试。'
+    ,'ui.more': '更多'
   };
   if (typeof module === 'object' && module.exports) module.exports = root.HongguoLocales;
 }(this));

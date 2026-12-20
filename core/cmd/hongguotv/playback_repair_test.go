@@ -207,7 +207,7 @@ func TestPlaybackRepairMutationRequiresPrivateLocalRequest(t *testing.T) {
 	r.RemoteAddr = "127.0.0.1:12345"
 	r.Header.Set("Origin", "https://evil.example")
 	w := httptest.NewRecorder()
-	app.withCORS(mux).ServeHTTP(w, r)
+	app.withLocalGuard(mux).ServeHTTP(w, r)
 	if w.Code != 403 {
 		t.Fatal("external site could change repair preference", w.Code)
 	}

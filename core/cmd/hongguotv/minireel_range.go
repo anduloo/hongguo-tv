@@ -528,7 +528,6 @@ func serveMiniReelRangeMedia(w http.ResponseWriter, r *http.Request, source *min
 	w.Header().Set("Accept-Ranges", "bytes")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Header().Set("ETag", source.ETag)
-	miniReelApplyCORS(w.Header())
 	start, end, partial, err := parseMiniReelByteRange(r.Header.Get("Range"), source.Length)
 	if err != nil {
 		w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", source.Length))

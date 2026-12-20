@@ -9,6 +9,7 @@
     channels: '.channel-tab, #core-status[tabindex="0"]',
     coreConnection: '.core-connection-action, #core-connection-scroll',
     feed: '.hero-feed-focus',
+    hero: '.primary-action',
     catalog: '.catalog-card',
     actions: '.round-action',
     controls: '.playback-buttons .control-button, #player-enable-repair, #player-retry, #player-failure-diagnostics',
@@ -92,7 +93,10 @@
     modalActions: '.modal-action',
     episodes: '.detail-episode',
     detailTabs: '.detail-tab',
-    seriesRows: '.series-row'
+    seriesRows: '.series-row, .series-retry'
+    ,detailReviews: '.review-card'
+    ,detailRelated: '.related-card'
+    ,placeholder: '.page-placeholder-action'
     ,followItems: '.follow-card'
     ,followActions: '.follow-action'
     ,followNotifications: '.follow-notification-action'
@@ -310,7 +314,6 @@
   var seasonSwitchID = '';
   var seriesReservationRequest = null;
   var seriesReservationID = '';
-  var lastContentFocus = null;
   var lastPageFocus = {};
   var featuredItem = null;
   var feedItems = [];
@@ -1139,7 +1142,7 @@
     var target = playbackCommandMenuReturnFocus;
     playbackCommandMenuReturnFocus = null;
     if (restoreFocus !== false) {
-      if (!target || !document.contains(target) || target.disabled || !target.getClientRects().length || focusables().indexOf(target) < 0) target = document.getElementById('hero-feed-focus');
+      if (!target || !document.contains(target) || !isFocusTarget(target)) target = document.getElementById('hero-feed-focus');
       goFocus(target);
       scheduleControlsHide();
     }
@@ -1152,7 +1155,7 @@
     if (playbackCommandMenuOpen) return true;
     if (!preserveReturnFocus) {
       playbackCommandMenuReturnFocus = remoteFocusTarget() || document.activeElement;
-      if (!playbackCommandMenuReturnFocus || focusables().indexOf(playbackCommandMenuReturnFocus) < 0) playbackCommandMenuReturnFocus = document.getElementById('hero-feed-focus');
+      if (!playbackCommandMenuReturnFocus || !isFocusTarget(playbackCommandMenuReturnFocus)) playbackCommandMenuReturnFocus = document.getElementById('hero-feed-focus');
     }
     updatePlaybackCommandMenu();
     playbackCommandMenuOpen = true;
@@ -1207,25 +1210,34 @@
     return Array.prototype.filter.call(document.querySelectorAll(selector || focusSelector), focusVisible);
   }
 
+  // While a modal is open only its own controls may receive focus. The first
+  // open modal wins, in the same order the layers are stacked.
+  var modalFocusRules = [
+    { open: function () { return coreConnectionModalOpen; }, selector: '#core-connection-modal' },
+    { open: function () { return scanModalOpen(); }, selector: '#search-scan-modal' },
+    { open: function () { return accountCountryModalOpen; }, selector: '#account-country-modal' },
+    { open: function () { return accountKeypadOpen(); }, selector: '#account-keypad-modal' },
+    { open: function () { return supportModalOpen; }, selector: '#support-modal' },
+    { open: function () { return rankFilterOpen; }, selector: '#rank-filter-modal' },
+    { open: function () { return typeof actorWorksOpen !== 'undefined' && actorWorksOpen; }, selector: '#actor-works-modal' },
+    { open: function () { return detailCastOpen; }, selector: '#detail-cast-modal' },
+    { open: function () { return confirmOpen; }, selector: '#confirm-modal' },
+    { open: function () { return typeof playbackCommandMenuOpen !== 'undefined' && playbackCommandMenuOpen; }, selector: '#playback-command-menu' },
+    { open: function () { return playerOptionsOpen; }, selector: '#player-options' },
+    { open: function () { return discussionOpen; }, selector: '#discussion-panel' },
+    { open: function () { return !!(endRecommendations && endRecommendations.isOpen()); }, selector: '#end-recommendations' }
+  ];
+
   function focusVisible(element) {
     var insideModal = element.closest && element.closest('#detail-modal');
-    if (coreConnectionModalOpen) { if (!element.closest('#core-connection-modal')) return false; }
-    else if (scanModalOpen()) { if (!element.closest('#search-scan-modal')) return false; }
-    else if (accountCountryModalOpen) { if (!element.closest('#account-country-modal')) return false; }
-    else if (accountKeypadOpen()) { if (!element.closest('#account-keypad-modal')) return false; }
-    else if (supportModalOpen) { if (!element.closest('#support-modal')) return false; }
-    else if (rankFilterOpen) { if (!element.closest('#rank-filter-modal')) return false; }
-    else if (typeof actorWorksOpen !== 'undefined' && actorWorksOpen) { if (!element.closest('#actor-works-modal')) return false; }
-    else if (detailCastOpen) { if (!element.closest('#detail-cast-modal')) return false; }
-    else if (confirmOpen) { if (!element.closest('#confirm-modal')) return false; }
-    else if (typeof playbackCommandMenuOpen !== 'undefined' && playbackCommandMenuOpen) { if (!element.closest('#playback-command-menu')) return false; }
-    else if (playerOptionsOpen) { if (!element.closest('#player-options')) return false; }
-    else if (discussionOpen) { if (!element.closest('#discussion-panel')) return false; }
-    else if (endRecommendations && endRecommendations.isOpen()) { if (!element.closest('#end-recommendations')) return false; }
-    else if (element.closest('#playback-command-menu')) return false;
-    else if (element.closest('#end-recommendations')) return false;
-    else if (element.closest('#discussion-panel')) return false;
-    else if (detailModalOpen ? !insideModal : insideModal) return false;
+    for (var i = 0; i < modalFocusRules.length; i++) {
+      var rule = modalFocusRules[i];
+      if (rule.open()) return !!(element.closest && element.closest(rule.selector));
+    }
+    if (element.closest('#playback-command-menu')) return false;
+    if (element.closest('#end-recommendations')) return false;
+    if (element.closest('#discussion-panel')) return false;
+    if (detailModalOpen ? !insideModal : insideModal) return false;
     // Cached pages can contain hundreds of hidden cards. Discard them
     // before resolving computed styles on every remote focus check.
     if (element.disabled) return false;
@@ -1427,7 +1439,6 @@
       try { element.scrollIntoView(false); } catch (ignoredCountryScroll) {}
     }
     if (!scanModalOpen() && !accountCountryModalOpen && !accountKeypadOpen() && !detailModalOpen && !(typeof actorWorksOpen !== 'undefined' && actorWorksOpen) && !confirmOpen && !playerOptionsOpen && !(typeof playbackCommandMenuOpen !== 'undefined' && playbackCommandMenuOpen) && !discussionOpen && zoneOf(element) !== 'sidebar') {
-      lastContentFocus = element;
       lastPageFocus[pageMode()] = element;
     }
   }
@@ -1438,14 +1449,13 @@
     // Restored recommendations are already visible; enter the channel bar
     // explicitly instead of relying on the loading placeholder.
     if (pageMode() === 'recommend') return activeChannel();
-    // The rank page has a two-level entry bar. Always enter that bar first;
-    // restoring a previously focused data row would hide the view switch on
-    // TV remotes and make the Radar view appear unreachable.
+    // Every other page restores its last focused control; only a first visit
+    // (or a stale target) falls back to that page's standard entry.
+    var remembered = lastPageFocus[pageMode()];
+    if (isFocusTarget(remembered)) return remembered;
     if (pageMode() === 'rank') return firstRankView();
     if (['favorites', 'likes'].indexOf(pageMode()) >= 0) return firstVisible('.library-tab.is-active') || firstVisible('.library-tab');
     if (pageMode() === 'follows') return firstVisible('.follow-tab.is-active') || firstVisible('.follow-tab');
-    var remembered = lastPageFocus[pageMode()];
-    if (isFocusTarget(remembered)) return remembered;
     if (pageMode() === 'search') return searchInput || document.querySelector('.search-submit');
     if (pageMode() === 'account') return firstVisible('#account-method-qr[aria-pressed="true"]') || firstVisible('#account-method-phone') || firstVisible('.account-input') || firstVisible('.account-action');
     if (pageMode() === 'settings') return firstVisible('.announcement-action') || firstVisible('#playback-repair-toggle') || selectedSidebarDisplay() || selectedLocale() || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || firstVisible('.app-update-action') || activeSidebar();
@@ -1453,7 +1463,6 @@
     if (pageMode() === 'apps') return firstVisible('.recommended-app-action') || activeSidebar();
     if (isLibraryPage()) return firstVisible('.library-card') || firstVisible('.history-filter.is-active') || firstVisible('[data-action="library-discover"]') || firstVisible('.library-toolbar-button');
     if (pageMode() === 'new') return firstVisible('.new-tab.is-active') || firstNewTab();
-    if (pageMode() === 'follows') return firstVisible('.follow-tab.is-active') || firstVisible('.follow-tab');
     return document.querySelector('.page-placeholder-action');
   }
 
@@ -1568,13 +1577,17 @@
     return best;
   }
 
-  function moveWithinZone(zone, current, direction) {
+  function moveWithinZone(zone, current, direction, wrap) {
     var items = focusables(zoneSelectors[zone]);
+    if (!items.length) return null;
     var index = items.indexOf(current);
-    if (index < 0) return items[0] || null;
-    if (zone === 'sidebar' && direction === 'up' && index === 0) return items[items.length - 1] || null;
+    if (index < 0) return items[0];
     if (direction === 'up' || direction === 'left') index -= 1;
     if (direction === 'down' || direction === 'right') index += 1;
+    if (wrap) {
+      if (index < 0) index = items.length - 1;
+      else if (index >= items.length) index = 0;
+    }
     return items[index] || null;
   }
 
@@ -1630,14 +1643,14 @@
       return null;
     }
     if (zone === 'detailTabs') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone('detailTabs', current, direction);
+      if (direction === 'left' || direction === 'right') return moveWithinZone('detailTabs', current, direction, true);
       if (direction === 'up') return firstVisible('.detail-cast-item') || document.getElementById('detail-close');
       if (direction === 'down') return detailTab === 'series' ? currentSeriesRow() || firstVisible('.series-row') || firstVisible('.series-retry') : detailTab === 'reviews' ? firstVisible('.review-card') : detailTab === 'related' ? firstVisible('.related-card') : currentDetailEpisode() || firstVisible('#detail-retry');
       return null;
     }
     if (zone === 'detailHeaderActions') {
       if (current.id === 'detail-close') return direction === 'down' ? document.querySelector('.detail-tab.is-active') : direction === 'left' ? document.getElementById('detail-favorite') : null;
-      if (direction === 'left' || direction === 'right') return moveWithinZone('detailHeaderActions', current, direction);
+      if (direction === 'left' || direction === 'right') return moveWithinZone('detailHeaderActions', current, direction, true);
       if (direction === 'down') return firstVisible('.detail-cast-item') || document.querySelector('.detail-tab.is-active');
       return null;
     }
@@ -1670,6 +1683,8 @@
     if (zone === 'modalActions') {
       if (current.id === 'detail-close') return direction === 'down' ? document.querySelector('.detail-tab.is-active') : null;
       if (direction === 'up' || direction === 'left') return document.getElementById('detail-tab-episodes');
+      if (direction === 'right') return document.getElementById('detail-close');
+      if (direction === 'down') return document.querySelector('.detail-tab.is-active') || document.getElementById('detail-close');
       return null;
     }
     if (zone === 'episodes') {
@@ -1727,15 +1742,12 @@
       return null;
     }
     if (zone === 'sidebar') {
-      if (direction === 'up' || direction === 'down') return moveWithinZone(zone, current, direction);
+      if (direction === 'up' || direction === 'down') return moveWithinZone(zone, current, direction, true);
       if (direction === 'right') return firstContentFocus();
       return null;
     }
     if (zone === 'channels') {
-      if (direction === 'left' || direction === 'right') {
-        var channelTarget = moveWithinZone(zone, current, direction);
-        return channelTarget || (direction === 'left' ? activeSidebar() : null);
-      }
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'down') return firstVisible('.hero-feed-focus') || firstCatalog() || firstVisible('.primary-action');
       if (direction === 'up') return activeSidebar();
       return null;
@@ -1774,14 +1786,12 @@
       return null;
     }
     if (zone === 'controls') {
-      if (direction === 'left' || direction === 'right') {
-        var controlTarget = moveWithinZone(zone, current, direction);
-        return controlTarget || (direction === 'left' ? activeSidebar() : null);
-      }
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') {
         if (current.dataset.action === 'fullscreen') return firstVisible('#control-progress');
         return firstVisible('#control-progress') || firstVisible('.hero-feed-focus') || firstCatalog() || firstVisible('.primary-action');
       }
+      if (direction === 'down') return firstVisible('.hero-feed-focus') || firstCatalog() || firstVisible('.primary-action');
       return null;
     }
     if (zone === 'searchInput') {
@@ -2141,19 +2151,19 @@
       return null;
     }
     if (zone === 'rankTabs') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return firstRankView() || activeSidebar();
       if (direction === 'down') return firstVisible('.rank-subtab.is-active') || firstRankSubtab() || firstRankRow();
       return null;
     }
     if (zone === 'rankViews') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return activeSidebar();
       if (direction === 'down') return rankView === 'radar' ? firstRadarViewTab() : (firstVisible('.rank-subtab.is-active') || firstRankSubtab() || firstRankRow());
       return null;
     }
     if (zone === 'radarViewTabs') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return firstRankView();
       if (direction === 'down') return radarView === 'growth' ? firstRadarGrowthMetric() : firstRadarOfficialTab();
       return null;
@@ -2165,19 +2175,19 @@
       return null;
     }
     if (zone === 'radarOfficialTabs') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return firstRadarViewTab() || firstRankView();
       if (direction === 'down') return firstRadarOfficialRow() || firstRadarGrowthMetric();
       return null;
     }
     if (zone === 'radarGrowthMetrics') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return firstRadarViewTab() || firstRankView();
       if (direction === 'down') return firstRadarGrowthType() || firstRadarGrowthRow();
       return null;
     }
     if (zone === 'radarGrowthTypes') {
-      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
       if (direction === 'up') return firstRadarGrowthMetric();
       if (direction === 'down') return firstRadarGrowthRow();
       return null;
@@ -2354,7 +2364,7 @@
     modal.classList.add('is-hidden'); modal.setAttribute('aria-hidden', 'true');
     var target = selected ? document.getElementById('account-phone') : accountCountryReturnFocus;
     accountCountryReturnFocus = null;
-    goFocus(target && focusables().indexOf(target) >= 0 ? target : document.getElementById('account-country'));
+    goFocus(target && isFocusTarget(target) ? target : document.getElementById('account-country'));
   }
   function openAccountKeypad(field) {
     if (!numericKeypad || !field || field.disabled || accountBusy || pageMode() !== 'account' || accountKeypadOpen()) return;
@@ -2393,6 +2403,13 @@
       event.preventDefault(); event.stopPropagation(); return;
     }
     var current = event.remoteNavigation ? remoteFocusTarget() || document.activeElement : document.activeElement;
+    // A page rebuild can hide or replace the focused control and leave focus
+    // on <body>. Restore a real target before routing the key so it is not
+    // silently swallowed.
+    if ((!current || current === document.body || !isFocusTarget(current)) && typeof firstContentFocus === 'function') {
+      var restoredFocus = firstContentFocus();
+      if (restoredFocus) { goFocus(restoredFocus); current = restoredFocus; }
+    }
     if (typeof desktopShell !== 'undefined' && desktopShell && window.HongguoDesktopUI.editing(current)) {
       if (event.isComposing || event.keyCode === 229) return;
       if (current.id === 'search-input') {
@@ -2437,7 +2454,9 @@
 
     if (key === 'Enter') {
       if (event.repeat) { event.preventDefault(); return; }
-      if (zoneOf(current) === 'feed' && shell.classList.contains('is-controls-hidden')) {
+      // Confirm on the video always opens the control bar and lands on its
+      // first control, whether the auto-hide timer had fired or not.
+      if (zoneOf(current) === 'feed') {
         revealControls(); goFocus(firstVisible('.playback-buttons .control-button'));
         event.preventDefault(); event.stopPropagation(); return;
       }
@@ -2476,7 +2495,11 @@
       if (!event.repeat) switchPlayerEpisode(direction === 'up' ? -1 : 1);
       event.preventDefault(); event.stopPropagation(); return;
     }
-    if (!detailModalOpen && !playerOptionsOpen && !confirmOpen && !discussionOpen && pageMode() === 'recommend' && zoneOf(current) === 'feed' && (direction === 'up' || direction === 'down')) {
+    // With the controls hidden, Up/Down zaps to another drama. With the
+    // controls visible, arrows keep their spatial meaning and can reach the
+    // channel bar above the video.
+    if (!detailModalOpen && !playerOptionsOpen && !confirmOpen && !discussionOpen && pageMode() === 'recommend' && zoneOf(current) === 'feed' &&
+      shell.classList.contains('is-controls-hidden') && (direction === 'up' || direction === 'down')) {
       if (!event.repeat) switchRecommendation(direction === 'up' ? -1 : 1);
       event.preventDefault();
       event.stopPropagation();
@@ -2486,8 +2509,9 @@
       if (!event.repeat) switchPlayerEpisode(direction === 'up' ? -1 : 1);
       event.preventDefault(); event.stopPropagation(); return;
     }
+    // In immersive playback (cinema or hidden controls) Left/Right seek by
+    // ten seconds on both playback pages.
     if (!detailModalOpen && !playerOptionsOpen && !confirmOpen && !discussionOpen &&
-      (pageMode() === 'player' || pageMode() === 'recommend' && shell.classList.contains('is-cinema')) &&
       zoneOf(current) === 'feed' && (direction === 'left' || direction === 'right') &&
       (shell.classList.contains('is-cinema') || shell.classList.contains('is-controls-hidden'))) {
       var seeked = seekBy(direction === 'left' ? -10 : 10, false);
@@ -3384,6 +3408,33 @@
     if (kind === 'speed' && !playbackSpeedAvailable()) return;
     if (kind === 'quality' && (!activePlayback || !document.getElementById('hero-video').getAttribute('src'))) { showNotice(uiText('ui.selectQualityHint', '视频准备好后可选择清晰度')); return; }
     if (kind === 'send-danmaku' && !playbackSnapshot()) { showNotice(uiText('ui.sendDanmakuHint', '开始播放后可发送弹幕')); return; }
+    if (kind === 'more') {
+      if (playerOptionsOpen) closePlayerOptions(false);
+      revealControls(); clearTimeout(controlsTimer);
+      playerOptionsReturn = entry;
+      playerOptionsOpen = true;
+      document.getElementById('player-options').classList.remove('is-diagnostics');
+      document.getElementById('player-options-title').textContent = uiText('ui.more', '更多');
+      document.getElementById('player-options-message').textContent = '';
+      document.getElementById('player-options').classList.remove('is-composer');
+      document.getElementById('player-compose').classList.add('is-hidden');
+      var moreList = document.getElementById('player-options-list'); moreList.innerHTML = ''; moreList.classList.remove('is-hidden');
+      [
+        { kind: 'diagnostics', label: uiText('modal.diagnostics', '诊断') },
+        { kind: 'send-danmaku', label: uiText('player.sendDanmaku', '发弹幕') }
+      ].forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'player-option';
+        button.dataset.focus = 'player-option-more-' + entry.kind;
+        button.textContent = entry.label;
+        button.addEventListener('click', function () { openPlayerOptions(entry.kind, playerOptionsReturn); });
+        moreList.appendChild(button);
+      });
+      document.getElementById('player-options').classList.remove('is-hidden');
+      goFocus(moreList.querySelector('.player-option'));
+      return;
+    }
     if (playerOptionsOpen) closePlayerOptions(false);
     revealControls(); clearTimeout(controlsTimer);
     playerOptionsReturn = entry;
@@ -3619,7 +3670,9 @@
       revealControls();
       goFocus(activeSidebar());
     }
-    else if (isPlaybackPage() && zoneOf(current) !== 'sidebar' && !shell.classList.contains('is-controls-hidden')) hideControls();
+    // Back from a focused playback control returns to the video without
+    // leaving playback, independent of the auto-hide timer.
+    else if (isPlaybackPage() && ['controls', 'timeline', 'actions'].indexOf(zoneOf(current)) >= 0) hideControls();
     else if (pageMode() === 'player') leavePlayer();
     else if (zoneOf(current) !== 'sidebar') goFocus(activeSidebar());
     else return false;
@@ -4116,7 +4169,7 @@
     confirmReturnFocus = null;
     var afterClose = confirmAfterClose;
     confirmAfterClose = null;
-    goFocus(target && focusables().indexOf(target) >= 0 ? target : firstContentFocus());
+    goFocus(target && isFocusTarget(target) ? target : firstContentFocus());
     if (afterClose) afterClose();
     flushEndRecommendations();
   }
@@ -4264,7 +4317,7 @@
     if (pageMode() === 'account') document.getElementById('page-context').textContent = uiText('nav.account', '我的');
     var current = document.activeElement;
     if (!accountKeypadOpen() && !accountBusy && pageMode() === 'account' && current && current.closest('#account-keypad-modal')) goFocus(firstContentFocus());
-    if (!accountBusy && !confirmOpen && pageMode() === 'account' && current && /accountInputs|accountActions/.test(zoneOf(current)) && focusables().indexOf(current) < 0) goFocus(firstContentFocus());
+    if (!accountBusy && !confirmOpen && pageMode() === 'account' && current && /accountInputs|accountActions/.test(zoneOf(current)) && !isFocusTarget(current)) goFocus(firstContentFocus());
   }
   function renderAccountQR() {
     var data = accountData || {}, qr = accountQR ? accountQR.snapshot() : { active: false };
@@ -4347,7 +4400,7 @@
     if (accountBusy && action !== 'cancel') return Promise.resolve(false);
     var returnFocus = document.activeElement;
     function restoreRequestFocus() {
-      if (pageMode() === 'account' && !confirmOpen && document.activeElement === document.body) goFocus(focusables().indexOf(returnFocus) >= 0 ? returnFocus : firstContentFocus());
+      if (pageMode() === 'account' && !confirmOpen && document.activeElement === document.body) goFocus(isFocusTarget(returnFocus) ? returnFocus : firstContentFocus());
     }
     accountBusy = true;
     accountNotice = '';
@@ -7979,7 +8032,7 @@
     document.getElementById('search-scan-close').textContent = uiText('ui.scanBackSearch', '返回搜索');
     document.getElementById('search-scan-refresh').textContent = uiText('ui.scanRefresh', '刷新二维码');
     var target = searchScanReturnFocus; searchScanReturnFocus = null;
-    if (restore && pageMode() === 'search') goFocus(focusables().indexOf(target) >= 0 ? target : firstVisible('#search-scan'));
+    if (restore && pageMode() === 'search') goFocus(isFocusTarget(target) ? target : firstVisible('#search-scan'));
   }
 
   function openSearchScan() {
@@ -8009,7 +8062,7 @@
     document.getElementById('search-scan-copy').textContent = uiText('ui.scanSearchCopy', '手机输入或粘贴剧名，发送后在电视上搜索');
     document.getElementById('search-scan-hint').innerHTML = uiText('ui.scanHint', '手机和电视需在同一局域网<br>二维码5分钟有效，关闭后失效');
     var target = danmakuScanReturnFocus; danmakuScanReturnFocus = null;
-    if (restore !== false && playerOptionsOpen) goFocus(target && focusables().indexOf(target) >= 0 ? target : document.getElementById('player-compose-input'));
+    if (restore !== false && playerOptionsOpen) goFocus(target && isFocusTarget(target) ? target : document.getElementById('player-compose-input'));
   }
 
   function openDanmakuScan() {
@@ -8727,7 +8780,6 @@
     else if (isPlaybackPage() && ['controls', 'timeline', 'actions', 'channels'].indexOf(zone) >= 0) revealControls();
     else if (isPlaybackPage() && zone === 'feed') scheduleControlsHide();
     if (!scanModalOpen() && !accountKeypadOpen() && !detailModalOpen && !(typeof actorWorksOpen !== 'undefined' && actorWorksOpen) && !confirmOpen && !playerOptionsOpen && !(typeof playbackCommandMenuOpen !== 'undefined' && playbackCommandMenuOpen) && !discussionOpen && zone !== 'sidebar') {
-      lastContentFocus = event.target;
       lastPageFocus[pageMode()] = event.target;
     }
   });
@@ -8791,6 +8843,7 @@
       }
       else if (item.dataset.action === 'danmaku-scan') openDanmakuScan();
       else if (['speed', 'volume', 'quality', 'send-danmaku'].indexOf(item.dataset.action) >= 0) openPlayerOptions(item.dataset.action, item);
+      else if (item.dataset.action === 'more') openPlayerOptions('more', item);
       else if (item.dataset.action === 'diagnostics') openPlayerOptions('diagnostics', item);
       else if (item.dataset.action === 'fullscreen') toggleCinema();
       else if (item.dataset.action === 'retry') {
@@ -9549,7 +9602,7 @@
     document.getElementById('support-modal').classList.remove('is-diagnostic-support');
     document.getElementById('support-modal-methods').classList.add('is-hidden');
     document.getElementById('support-large-qr').removeAttribute('src');
-    goFocus(focusables().indexOf(supportReturnFocus) >= 0 ? supportReturnFocus : firstContentFocus());
+    goFocus(isFocusTarget(supportReturnFocus) ? supportReturnFocus : firstContentFocus());
   }
   document.querySelectorAll('.support-card').forEach(function (card) { card.addEventListener('click', function () { openQRCode(card, card.querySelector('img'), card.querySelector('h2').textContent); }); });
   document.querySelectorAll('.support-method-option').forEach(function (button) { button.addEventListener('click', function () { selectDiagnosticSupportMethod(this.getAttribute('data-support-method')); }); });

@@ -19,7 +19,7 @@ function runtime(locale, countryCode = '+86') {
   document.activeElement = document.body;
   const context = vm.createContext({ document, accountData: null, accountPhoneCountryCode: countryCode, accountBusy: false, accountNotice: '', accountNoticeIsError: false,
     accountRequestGeneration: 0, confirmOpen: false, pageMode() { return 'account'; },
-    focusables() { return []; }, firstContentFocus() { return document.body; }, goFocus() {},
+    focusables() { return []; }, isFocusTarget() { return false; }, firstContentFocus() { return document.body; }, goFocus() {},
     uiText(key, fallback, params) { return context.HongguoI18n.t(key, params, fallback); },
     renderAccount() { context.renderAccountMessages(context.accountData || {}, !!(context.accountData && context.accountData.app_code_available)); },
     acceptAccountStatus(data) { context.accountData = data; context.renderAccount(); }

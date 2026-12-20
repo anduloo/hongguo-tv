@@ -75,3 +75,60 @@ func TestActorWorksEndpointValidatesAndReturnsOfficialWorks(t *testing.T) {
 		t.Fatalf("POST status = %d", method.Code)
 	}
 }
+
+func TestLocalGuardDefaultsToDenyEveryPrivateRoute(t *testing.T) {
+	root, err := fs.Sub(uiFiles, "ui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{}
+	mux := http.NewServeMux()
+	for _, route := range s.routes() {
+		mux.HandleFunc(route.pattern, route.handler)
+	}
+	mux.Handle("/", serveUI(root))
+	handler := s.withLocalGuard(mux)
+
+	for _, path := range []string{
+		"/api/v1/category",
+		"/api/v1/rank",
+		"/api/v1/series/detail",
+		"/api/v1/series/next-season",
+		"/api/v1/play/info",
+		"/api/v1/PlayInfo",
+		"/api/v1/search/suggestions",
+		"/api/v1/search/discovery",
+		"/api/v1/actors/works",
+		"/api/v1/radar",
+		"/api/v1/status",
+		"/api/v1/playback/custom-device",
+		"/minireel-proxy/resolve",
+		"/minireel-proxy/media/aaaaaaaaaaaaaaaaaaaaaaaa.mp4",
+	} {
+		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8797"+path, nil)
+		r.RemoteAddr = "127.0.0.1:4567"
+		r.Header.Set("Origin", "https://evil.example")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden || w.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Errorf("%s was reachable cross-origin: status=%d headers=%v", path, w.Code, w.Header())
+		}
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8797/api/v1/health", nil)
+	r.RemoteAddr = "127.0.0.1:4567"
+	r.Header.Set("Origin", "https://evil.example")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK || w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("public health unexpected: %d %v", w.Code, w.Header())
+	}
+
+	r = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8797/", nil)
+	r.RemoteAddr = "127.0.0.1:4567"
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK || w.Body.Len() == 0 {
+		t.Fatalf("embedded UI unavailable: %d", w.Code)
+	}
+}

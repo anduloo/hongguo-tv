@@ -308,10 +308,10 @@ func TestMiniReelRangeWithoutHeaderStreamsInBoundedChunks(t *testing.T) {
 	}
 }
 
-func TestMiniReelMediaRangeCORSPreflight(t *testing.T) {
+func TestMiniReelMediaOptionsHasNoWildcardCORS(t *testing.T) {
 	response := httptest.NewRecorder()
 	handleMiniReelMedia(response, httptest.NewRequest(http.MethodOptions, "/minireel-proxy/media/aaaaaaaaaaaaaaaaaaaaaaaa.mp4", nil))
-	if response.Code != http.StatusNoContent || !strings.Contains(response.Header().Get("Access-Control-Allow-Headers"), "If-Range") {
-		t.Fatalf("range preflight not supported: %d %#v", response.Code, response.Header())
+	if response.Code != http.StatusNoContent || response.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("unexpected media preflight: %d %#v", response.Code, response.Header())
 	}
 }

@@ -99,7 +99,7 @@ func TestSeriesSeasonsQueryUsesOfficialSelectorScene(t *testing.T) {
 
 func TestSeriesSeasonsProtectedRead(t *testing.T) {
 	s := &server{}
-	h := s.withCORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	h := s.withLocalGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	for _, tt := range []struct {
 		remote, origin string
 		status         int

@@ -114,53 +114,79 @@ func main() {
 		log.Printf("prepare media cache: %v", err)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/health", s.health)
-	mux.HandleFunc("/api/v1/status", s.status)
-	mux.HandleFunc("/api/v1/announcements", s.announcements)
-	mux.HandleFunc("/api/v1/library", s.library)
-	mux.HandleFunc("/api/v1/watch-statistics", s.watchStatistics)
-	mux.HandleFunc("/api/v1/account", s.account)
-	mux.HandleFunc("/api/v1/account/", s.account)
-	mux.HandleFunc("/api/v1/number-input", s.numberInput)
-	mux.HandleFunc("/api/v1/search/phone", s.phoneSearch)
-	mux.HandleFunc("/api/v1/search-history", s.searchHistory)
-	mux.HandleFunc("/api/v1/category", s.category)
-	mux.HandleFunc("/api/v1/Category", s.category)
-	mux.HandleFunc("/api/v1/rank", s.rank)
-	mux.HandleFunc("/api/v1/Rank", s.rank)
-	mux.HandleFunc("/api/v1/radar", s.radarSnapshot)
-	mux.HandleFunc("/api/v1/series/detail", s.seriesDetail)
-	mux.HandleFunc("/api/v1/SeriesDetail", s.seriesDetail)
-	mux.HandleFunc("/api/v1/series/next-season", s.nextSeason)
-	mux.HandleFunc("/api/v1/series/seasons", s.seriesSeasons)
-	mux.HandleFunc("/api/v1/search", s.search)
-	mux.HandleFunc("/api/v1/search/suggestions", s.searchSuggestions)
-	mux.HandleFunc("/api/v1/search/discovery", s.searchDiscovery)
-	mux.HandleFunc("/api/v1/actors/works", s.actorWorks)
-	mux.HandleFunc("/api/v1/lists/", s.lists)
-	mux.HandleFunc("/api/v1/follow", s.follow)
-	mux.HandleFunc("/api/v1/notifications", s.notifications)
-	mux.HandleFunc("/api/v1/reservation", s.reservation)
-	mux.HandleFunc("/api/v1/comments", s.discussion)
-	mux.HandleFunc("/api/v1/danmaku", s.discussion)
-	mux.HandleFunc("/api/v1/replies", s.discussion)
-	mux.HandleFunc("/api/v1/player/action", s.playerAction)
-	mux.HandleFunc("/api/v1/player/stats", s.engagement)
-	mux.HandleFunc("/api/v1/player/diagnostics", s.playbackDiagnostics)
-	mux.HandleFunc("/api/v1/Search", s.search)
-	mux.HandleFunc("/api/v1/play/info", s.playInfo)
-	mux.HandleFunc("/api/v1/PlayInfo", s.playInfo)
-	mux.HandleFunc("/api/v1/playback/repair", s.playbackRepair)
-	mux.HandleFunc("/api/v1/playback/custom-device", s.playbackCustomDevice)
-	// The TV APK owns the MiniReel resolver and media cache.  These routes are
-	// served by the same process so the UI never needs a second playback host.
-	mux.HandleFunc("/minireel-proxy/resolve", handleMiniReelResolve)
-	mux.HandleFunc("/minireel-proxy/media/", handleMiniReelMedia)
+	for _, route := range s.routes() {
+		mux.HandleFunc(route.pattern, route.handler)
+	}
 	mux.Handle("/", serveUI(root))
 
-	if err := serveLocalCore(ctx, *port, *instanceID, *parentPID, s.withCORS(mux)); err != nil {
+	if err := serveLocalCore(ctx, *port, *instanceID, *parentPID, s.withLocalGuard(mux)); err != nil {
 		log.Fatal(err)
 	}
+}
+
+type coreRoute struct {
+	pattern string
+	handler http.HandlerFunc
+}
+
+// routes is the single source of truth for the local HTTP surface. Access is
+// private by default; only the embedded UI shell and the health probe skip
+// the loopback same-origin check (see withLocalGuard).
+func (s *server) routes() []coreRoute {
+	aliases := []struct {
+		pattern string
+		handler http.HandlerFunc
+	}{
+		// Legacy uppercase aliases kept for older web clients.
+		{"/api/v1/Category", s.category},
+		{"/api/v1/Rank", s.rank},
+		{"/api/v1/SeriesDetail", s.seriesDetail},
+		{"/api/v1/Search", s.search},
+		{"/api/v1/PlayInfo", s.playInfo},
+	}
+	routes := []coreRoute{
+		{"/api/v1/health", s.health},
+		{"/api/v1/status", s.status},
+		{"/api/v1/announcements", s.announcements},
+		{"/api/v1/library", s.library},
+		{"/api/v1/watch-statistics", s.watchStatistics},
+		{"/api/v1/account", s.account},
+		{"/api/v1/account/", s.account},
+		{"/api/v1/number-input", s.numberInput},
+		{"/api/v1/search/phone", s.phoneSearch},
+		{"/api/v1/search-history", s.searchHistory},
+		{"/api/v1/category", s.category},
+		{"/api/v1/rank", s.rank},
+		{"/api/v1/radar", s.radarSnapshot},
+		{"/api/v1/series/detail", s.seriesDetail},
+		{"/api/v1/series/next-season", s.nextSeason},
+		{"/api/v1/series/seasons", s.seriesSeasons},
+		{"/api/v1/search", s.search},
+		{"/api/v1/search/suggestions", s.searchSuggestions},
+		{"/api/v1/search/discovery", s.searchDiscovery},
+		{"/api/v1/actors/works", s.actorWorks},
+		{"/api/v1/lists/", s.lists},
+		{"/api/v1/follow", s.follow},
+		{"/api/v1/notifications", s.notifications},
+		{"/api/v1/reservation", s.reservation},
+		{"/api/v1/comments", s.discussion},
+		{"/api/v1/danmaku", s.discussion},
+		{"/api/v1/replies", s.discussion},
+		{"/api/v1/player/action", s.playerAction},
+		{"/api/v1/player/stats", s.engagement},
+		{"/api/v1/player/diagnostics", s.playbackDiagnostics},
+		{"/api/v1/play/info", s.playInfo},
+		{"/api/v1/playback/repair", s.playbackRepair},
+		{"/api/v1/playback/custom-device", s.playbackCustomDevice},
+		// The TV APK owns the MiniReel resolver and media cache. These routes
+		// are served by the same process so the UI never needs a second host.
+		{"/minireel-proxy/resolve", handleMiniReelResolve},
+		{"/minireel-proxy/media/", handleMiniReelMedia},
+	}
+	for _, alias := range aliases {
+		routes = append(routes, coreRoute{pattern: alias.pattern, handler: alias.handler})
+	}
+	return routes
 }
 
 func serveUI(root fs.FS) http.Handler {
@@ -173,24 +199,27 @@ func serveUI(root fs.FS) http.Handler {
 	})
 }
 
-func (s *server) withCORS(next http.Handler) http.Handler {
+// publicCorePath reports the only paths served without the loopback,
+// same-origin guard: the embedded UI shell/assets and the health probe.
+func publicCorePath(path string) bool {
+	if path == "/api/v1/health" {
+		return true
+	}
+	return !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/minireel-proxy/")
+}
+
+// withLocalGuard rejects any local API request that does not come from this
+// app's own loopback page or native player. No wildcard CORS headers are
+// emitted: every client talks to the core same-origin.
+func (s *server) withLocalGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/v1/account") || r.URL.Path == "/api/v1/number-input" || r.URL.Path == "/api/v1/search/phone" || strings.HasPrefix(r.URL.Path, "/api/v1/lists/") || r.URL.Path == "/api/v1/search" || r.URL.Path == "/api/v1/Search" || r.URL.Path == "/api/v1/follow" || r.URL.Path == "/api/v1/notifications" || strings.HasPrefix(r.URL.Path, "/api/v1/player/") || r.URL.Path == "/api/v1/series/seasons" || r.URL.Path == "/api/v1/replies" || r.URL.Path == "/api/v1/reservation" || r.URL.Path == "/api/v1/comments" || r.URL.Path == "/api/v1/danmaku" || r.URL.Path == "/api/v1/library" || r.URL.Path == "/api/v1/watch-statistics" || strings.HasPrefix(r.URL.Path, "/api/v1/playback/") {
-			if !privateLocalRequest(r) {
-				writeError(w, http.StatusForbidden, "只允许应用本身访问账号和记录")
-				return
-			}
-			w.Header().Set("Cache-Control", "no-store")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-			next.ServeHTTP(w, r)
+		if !publicCorePath(r.URL.Path) && !privateLocalRequest(r) {
+			writeError(w, http.StatusForbidden, "只允许应用本身访问本地接口")
 			return
 		}
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Range")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,HEAD,OPTIONS")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

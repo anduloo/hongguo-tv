@@ -184,7 +184,7 @@ func TestWatchStatisticsValidationAndGenreBudget(t *testing.T) {
 func TestWatchStatisticsHTTPPrivacyAndFailure(t *testing.T) {
 	s := &server{watchStatisticsStore: &watchStatisticsStore{dir: t.TempDir()}}
 	day := time.Now().UTC().Format("2006-01-02")
-	handler := s.withCORS(http.HandlerFunc(s.watchStatistics))
+	handler := s.withLocalGuard(http.HandlerFunc(s.watchStatistics))
 	request := httptest.NewRequest("GET", "http://127.0.0.1/api/v1/watch-statistics?owner_id=&day="+day, nil)
 	request.RemoteAddr = "127.0.0.1:20000"
 	request.Header.Set("Origin", "https://evil.example")

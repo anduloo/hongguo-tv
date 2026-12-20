@@ -2,7 +2,7 @@ package rocks.aston.hongguotv;
 
 import android.view.KeyEvent;
 
-/** The login page uses an app-owned numeric keypad, so page navigation owns TV arrows. */
+/** The account page uses an app-owned keypad, so page navigation owns TV arrows while it is open. */
 final class InputKeyPolicy {
     private InputKeyPolicy() {}
 
@@ -20,11 +20,9 @@ final class InputKeyPolicy {
         return state != null && state.shouldDismissBack();
     }
 
-    static boolean routeVerticalKey(boolean editing, boolean keyboardVisible) {
-        // The old login implementation used a native IME. The current login
-        // screen uses an HTML keypad, so a stale Android 6 visible-frame
-        // report must not hand DPAD navigation back to WebView's native focus
-        // search. Keep the editing guard for any future native text field.
+    static boolean routeVerticalKey(boolean editing) {
+        // App-owned editors handle arrows themselves; otherwise the page router
+        // keeps DPAD up/down instead of letting WebView move native focus.
         return !editing;
     }
 

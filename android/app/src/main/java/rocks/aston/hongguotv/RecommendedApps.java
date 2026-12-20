@@ -8,17 +8,13 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.ClipData;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageInstaller;
-import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
-import androidx.core.content.FileProvider;
 import androidx.core.content.ContextCompat;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -26,7 +22,6 @@ import java.io.OutputStream;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +42,7 @@ final class RecommendedApps {
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final File directory;
     private final SharedPreferences preferences;
-    private volatile HttpURLConnection connection;
+    private volatile HttpsFetch fetch;
     private volatile boolean destroyed;
     private volatile String snapshot = "{}";
     private volatile boolean visible;
@@ -59,10 +54,11 @@ final class RecommendedApps {
             Entry e = entries.get(intent.getStringExtra("app_id"));
             if (e == null || e.manifest == null || e.installCode <= 0 || intent.getIntExtra("target_code", 0) != e.installCode) return;
             int status = intent.getIntExtra("status", PackageInstaller.STATUS_FAILURE);
-            busy = false;
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) { waitingInstaller = e; e.state = "installing"; }
-            else {
-                waitingInstaller = null;
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                // Keep busy until the system confirmation ends; the final status broadcast clears it.
+                waitingInstaller = e; e.state = "installing";
+            } else {
+                waitingInstaller = null; busy = false;
                 if (!markInstalled(e)) { e.state = "ready"; e.error = "incomplete"; }
             }
             publish();
@@ -137,30 +133,34 @@ final class RecommendedApps {
         publish();
         final int epoch = generation.get();
         worker.execute(() -> {
-            for (Entry e : pending) {
-                if (!valid(epoch)) return;
-                RecommendedAppManifest result = null;
-                for (String source : RecommendedAppPolicy.sources(e.app.manifestUrl + "?check=" + System.currentTimeMillis())) {
-                    try { result = new RecommendedAppManifest(e.app, read(source, epoch)); break; }
-                    catch (Exception failed) { if (!valid(epoch)) return; }
-                }
-                final RecommendedAppManifest found = result;
-                activity.runOnUiThread(() -> {
+            try {
+                for (Entry e : pending) {
                     if (!valid(epoch)) return;
-                    if (!markInstalled(e)) {
-                        e.manifest = found; e.error = found == null ? "metadata" : "";
-                        e.state = found == null ? "error" : found.minSdk > Build.VERSION.SDK_INT ? "incompatible" : "available";
+                    RecommendedAppManifest result = null;
+                    for (String source : RecommendedAppPolicy.sources(e.app.manifestUrl + "?check=" + System.currentTimeMillis())) {
+                        try { result = new RecommendedAppManifest(e.app, read(source, epoch)); break; }
+                        catch (Exception failed) { if (!valid(epoch)) return; }
                     }
-                    publish();
-                });
+                    final RecommendedAppManifest found = result;
+                    activity.runOnUiThread(() -> {
+                        if (!valid(epoch)) return;
+                        if (!markInstalled(e)) {
+                            e.manifest = found; e.error = found == null ? "metadata" : "";
+                            e.state = found == null ? "error" : found.minSdk > Build.VERSION.SDK_INT ? "incompatible" : "available";
+                        }
+                        publish();
+                    });
+                }
+            } finally {
+                activity.runOnUiThread(() -> { if (valid(epoch)) { busy = false; publish(); } });
             }
-            activity.runOnUiThread(() -> { if (valid(epoch)) { busy = false; publish(); } });
         });
     }
     private void activateEntry(Entry e) {
         if (markInstalled(e)) { publish(); return; }
         if (e == downloading) { cancel(); return; }
         if (busy) return;
+        if ("installing".equals(e.state)) return;
         if ("permission".equals(e.state)) { permission(e); return; }
         if ("ready".equals(e.state) && e.verified) { install(e); return; }
         if (e.manifest == null || "metadata".equals(e.error)) { load(); return; }
@@ -177,7 +177,9 @@ final class RecommendedApps {
             for (String source : RecommendedAppPolicy.sources(target.url)) {
                 ensureValid(epoch); e.partial.delete();
                 try {
-                    HttpURLConnection request = open(source, epoch);
+                    HttpsFetch client = new HttpsFetch(6000, 12000, () -> ensureValid(epoch));
+                    fetch = client;
+                    HttpURLConnection request = client.open(source);
                     try (InputStream input = request.getInputStream()) {
                         String length = request.getHeaderField("Content-Length");
                         if (length != null && Long.parseLong(length) != target.size) throw new IOException("size");
@@ -191,7 +193,7 @@ final class RecommendedApps {
                                 activity.runOnUiThread(() -> { if (valid(epoch)) { e.downloaded = bytes; publish(); } });
                             }
                         });
-                    } finally { request.disconnect(); if (connection == request) connection = null; }
+                    } finally { request.disconnect(); }
                     ensureValid(epoch); final int archiveCode = verifyArchive(e, target, e.partial);
                     ensureValid(epoch);
                     e.apk.delete();
@@ -218,19 +220,11 @@ final class RecommendedApps {
             });
         }
     }
-    @SuppressWarnings("deprecation")
     private int verifyArchive(Entry e, RecommendedAppManifest target, File file) throws Exception {
-        PackageInfo archive = activity.getPackageManager().getPackageArchiveInfo(file.getPath(), PackageManager.GET_SIGNATURES);
-        if (archive == null || archive.signatures == null) throw new IOException("archive");
-        String[] signers = new String[archive.signatures.length];
-        for (int i = 0; i < signers.length; i++) {
-            Signature signer = archive.signatures[i];
-            signers[i] = UpdatePolicy.hex(MessageDigest.getInstance("SHA-256").digest(signer.toByteArray()));
-        }
+        android.content.pm.PackageInfo archive = ApkVerifier.archive(activity, file);
         if (!RecommendedAppPolicy.matchingArchive(e.app, archive.packageName, archive.versionCode, archive.versionName,
-                target.code, target.version, signers)) throw new IOException("signature");
-        if (Build.VERSION.SDK_INT >= 24 && archive.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)
-            throw new IOException("incompatible");
+                target.code, target.version, ApkVerifier.signerHashes(archive.signatures))) throw new IOException("signature");
+        if (ApkVerifier.exceedsDeviceSdk(archive)) throw new IOException("incompatible");
         return archive.versionCode;
     }
     private void install(Entry e) {
@@ -238,11 +232,10 @@ final class RecommendedApps {
         if (markInstalled(e)) { publish(); return; }
         e.error = "";
         boolean canRequest = Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls();
-        String[] routes = UpdateInstallPolicy.routes(UpdateInstallPolicy.canUsePackageInstallerSession(Build.VERSION.SDK_INT, canRequest));
-        int start = UpdateInstallPolicy.INSTALL_PACKAGE.equals(e.nextRoute) ? 1 : UpdateInstallPolicy.SESSION.equals(e.nextRoute) ? 2 : 0;
-        Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".recommendedapps", e.apk);
-        for (int i = start; i < routes.length; i++) {
-            String route = routes[i];
+        String[] routes = UpdateInstallPolicy.routesFrom(
+                UpdateInstallPolicy.canUsePackageInstallerSession(Build.VERSION.SDK_INT, canRequest), e.nextRoute);
+        Uri uri = Uri.parse("content://" + activity.getPackageName() + ".recommendedapps/" + e.app.id + ".apk");
+        for (String route : routes) {
             if (UpdateInstallPolicy.SETTINGS.equals(route)) { e.state = "permission"; publish(); return; }
             if (UpdateInstallPolicy.SESSION.equals(route)) { installSession(e); return; }
             try {
@@ -276,41 +269,21 @@ final class RecommendedApps {
         busy = true; e.state = "installing"; e.nextRoute = UpdateInstallPolicy.VIEW;
         publish();
         worker.execute(() -> {
-            PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-            int sessionId = -1;
-            boolean committed = false;
-            try {
+            try (InstallerSession session = new InstallerSession(activity, e.app.packageName, e.apk.length())) {
                 ensureValid(epoch);
-                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                params.setAppPackageName(e.app.packageName); params.setSize(e.apk.length());
-                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
-                sessionId = installer.createSession(params);
-                try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-                    try (InputStream input = new FileInputStream(e.apk); OutputStream output = session.openWrite("base.apk", 0, e.apk.length())) {
-                        byte[] buffer = new byte[32768]; int count;
-                        while ((count = input.read(buffer)) != -1) { ensureValid(epoch); output.write(buffer, 0, count); }
-                        session.fsync(output);
-                    }
-                    ensureValid(epoch);
-                    if (!visible || !host.foreground()) throw new IOException("not_visible");
-                    preferences.edit().putInt(e.app.id + ".session", sessionId).putInt(e.app.id + ".code", installCode)
-                            .remove(e.app.id + ".status").apply();
-                    Intent callback = new Intent(activity, RecommendedAppInstallReceiver.class)
-                            .setAction(RecommendedAppInstallReceiver.ACTION_STATUS)
-                            .setData(Uri.parse("hongguo-recommended://session/" + sessionId))
-                            .putExtra("app_id", e.app.id).putExtra("target_code", installCode);
-                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-                    if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-                    PendingIntent status = PendingIntent.getBroadcast(activity, sessionId, callback, flags);
-                    session.commit(status.getIntentSender()); committed = true;
-                }
+                session.writeFrom(e.apk, () -> ensureValid(epoch));
+                if (!visible || !host.foreground()) throw new IOException("not_visible");
+                preferences.edit().putInt(e.app.id + ".session", session.id()).putInt(e.app.id + ".code", installCode).apply();
+                Intent callback = new Intent(activity, RecommendedAppInstallReceiver.class)
+                        .setAction(RecommendedAppInstallReceiver.ACTION_STATUS)
+                        .setData(Uri.parse("hongguo-recommended://session/" + session.id()))
+                        .putExtra("app_id", e.app.id).putExtra("target_code", installCode);
+                session.commit(callback, session.id());
             } catch (Exception failed) {
                 activity.runOnUiThread(() -> {
                     if (!valid(epoch)) return;
                     busy = false; e.state = "ready"; e.error = "installer"; publish();
                 });
-            } finally {
-                if (!committed && sessionId >= 0) { try { installer.abandonSession(sessionId); } catch (RuntimeException ignored) { } }
             }
         });
     }
@@ -335,46 +308,15 @@ final class RecommendedApps {
     }
     void pause() { preferences.edit().putBoolean("visible", false).apply(); }
     private String read(String source, int epoch) throws Exception {
-        HttpURLConnection request = open(source, epoch);
-        try (InputStream input = request.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096]; int count;
-            while ((count = input.read(buffer)) != -1) {
-                ensureValid(epoch);
-                if (output.size() + count > 65536) throw new IOException("metadata_size");
-                output.write(buffer, 0, count);
-            }
-            return output.toString("UTF-8");
-        } finally { request.disconnect(); if (connection == request) connection = null; }
-    }
-    private HttpURLConnection open(String source, int epoch) throws Exception {
-        URL url = new URL(source);
-        for (int redirect = 0; redirect < 6; redirect++) {
-            ensureValid(epoch);
-            if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null) throw new IOException("https_required");
-            HttpURLConnection request = (HttpURLConnection) url.openConnection(); connection = request;
-            request.setConnectTimeout(6000); request.setReadTimeout(12000);
-            request.setInstanceFollowRedirects(false); request.setUseCaches(false);
-            request.setRequestProperty("Cache-Control", "no-cache");
-            request.setRequestProperty("Accept-Encoding", "identity");
-            request.setRequestProperty("User-Agent", "HongguoTV/" + BuildConfig.VERSION_NAME);
-            try {
-                int code = request.getResponseCode(); ensureValid(epoch);
-                if (code >= 300 && code < 400) {
-                    String next = request.getHeaderField("Location"); request.disconnect();
-                    if (next == null) throw new IOException("redirect");
-                    url = new URL(url, next); continue;
-                }
-                if (code != 200) throw new IOException("http");
-                return request;
-            } catch (Exception failure) { request.disconnect(); throw failure; }
-        }
-        throw new IOException("redirect_limit");
+        HttpsFetch client = new HttpsFetch(6000, 12000, () -> ensureValid(epoch));
+        fetch = client;
+        return client.readText(source, 65536);
     }
     private boolean valid(int epoch) { return !destroyed && generation.get() == epoch; }
     private void ensureValid(int epoch) throws IOException { if (!valid(epoch)) throw new IOException("cancelled"); }
     private void cancel() {
         generation.incrementAndGet();
-        HttpURLConnection request = connection; if (request != null) request.disconnect();
+        HttpsFetch client = fetch; if (client != null) client.disconnect();
         if (downloading != null) { downloading.state = "available"; downloading.downloaded = 0; }
         downloading = null; busy = false; publish();
     }
@@ -398,7 +340,7 @@ final class RecommendedApps {
         destroyed = true; generation.incrementAndGet();
         preferences.edit().putBoolean("visible", false).apply();
         activity.unregisterReceiver(resultReceiver);
-        HttpURLConnection request = connection; if (request != null) request.disconnect();
+        HttpsFetch client = fetch; if (client != null) client.disconnect();
         worker.shutdownNow();
     }
 }

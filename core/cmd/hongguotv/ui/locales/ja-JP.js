@@ -1535,7 +1535,8 @@
     'ui.searchHistorySaveFailed': '最近の検索を保存できませんでした。再試行してください',
     'ui.pageEntered': '{page}を開きました。対応データを読み込みます。',
     'ui.noReviews': 'レビューはありません。',
-    'ui.noRelated': '関連おすすめはありません。'
+    'ui.noRelated': '関連おすすめはありません。',
+    'ui.more': 'その他'
   });
   if (typeof module === 'object' && module.exports) module.exports = root.HongguoLocales;
 }(this));

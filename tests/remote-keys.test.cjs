@@ -158,12 +158,16 @@ test('single-player feed arrows switch episodes while recommendation arrows stay
   assert.deepEqual(JSON.parse(JSON.stringify(Array.from(c.played))),[[0,3,0],[0,5,0]]);
   assert.deepEqual(Array.from(c.focused),['hero-feed-focus','hero-feed-focus']);
 
-  vm.runInContext(`pageMode=function(){return 'recommend'}; played=[]; focused=[];`,c);
+  vm.runInContext(`pageMode=function(){return 'recommend'}; played=[]; focused=[]; moved=[];`,c);
   vm.runInContext(`switchRecommendation=function(step){played.push(['recommend',step])}`,c);
+  c.handleKey({keyCode:38,preventDefault(){},stopPropagation(){}});
+  assert.deepEqual(Array.from(c.moved),['up'],'with controls visible Up reaches the channel bar');
+  assert.deepEqual(Array.from(c.played),[]);
+  vm.runInContext(`shellState['is-controls-hidden']=true; moved=[];`,c);
   c.handleKey({keyCode:38,preventDefault(){},stopPropagation(){}});
   assert.deepEqual(JSON.parse(JSON.stringify(Array.from(c.played))),[['recommend',-1]]);
 });
-test('fullscreen recommendation playback switches episodes, while windowed recommendation playback changes dramas', () => {
+test('fullscreen recommendation switches episodes, while hidden-control windowed playback zaps dramas', () => {
   const c=keyboard();
   vm.runInContext(`
     pageMode=function(){return 'recommend'};
@@ -177,9 +181,24 @@ test('fullscreen recommendation playback switches episodes, while windowed recom
   assert.deepEqual(JSON.parse(JSON.stringify(Array.from(c.played))),[[0,1,0],[0,3,0]]);
   assert.deepEqual(Array.from(c.focused),['hero-feed-focus','hero-feed-focus']);
 
-  vm.runInContext(`shellState['is-cinema']=false; played=[]; focused=[]; switchRecommendation=function(step){played.push(['recommend',step])}`,c);
+  vm.runInContext(`shellState['is-cinema']=false; played=[]; focused=[]; moved=[]; switchRecommendation=function(step){played.push(['recommend',step])}`,c);
+  c.handleKey({keyCode:38,preventDefault(){},stopPropagation(){}});
+  assert.deepEqual(Array.from(c.moved),['up']);
+  assert.deepEqual(JSON.parse(JSON.stringify(Array.from(c.played))),[]);
+  vm.runInContext(`shellState['is-controls-hidden']=true; moved=[];`,c);
   c.handleKey({keyCode:38,preventDefault(){},stopPropagation(){}});
   assert.deepEqual(JSON.parse(JSON.stringify(Array.from(c.played))),[['recommend',-1]]);
+});
+test('confirm on the video opens the control bar whether or not the timer had hidden it', () => {
+  const c=keyboard();
+  for (const hidden of [false,true]) {
+    vm.runInContext(`pageMode=function(){return 'player'}; zoneOf=function(){return 'feed'}; isPlaybackPage=function(){return true}; focused=[]; moved=[]; shellState['is-controls-hidden']=${hidden};`,c);
+    let revealed=0; c.revealControls=function(){revealed++};
+    c.handleKey({keyCode:23,preventDefault(){},stopPropagation(){}});
+    assert.equal(revealed,1,hidden?'hidden controls still reveal':'visible controls stay open');
+    assert.deepEqual(Array.from(c.focused),['playback-buttons .control-button']);
+    assert.deepEqual(Array.from(c.moved),[]);
+  }
 });
 test('single-player episode switching consumes held arrows and reports season boundaries', () => {
   const c=keyboard();

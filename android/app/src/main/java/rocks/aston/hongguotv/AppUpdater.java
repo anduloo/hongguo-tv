@@ -12,7 +12,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageInstaller;
-import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -22,7 +21,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Button;
 import androidx.core.content.ContextCompat;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -53,7 +51,7 @@ final class AppUpdater {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger generation = new AtomicInteger();
     private final File directory, partial, apk;
-    private volatile HttpURLConnection connection;
+    private volatile HttpsFetch fetch;
     private volatile boolean destroyed;
     private volatile String snapshot = "{}";
     private boolean started, checking, downloading, promptAllowed, manualPrompt, promptCheckPending;
@@ -197,43 +195,9 @@ final class AppUpdater {
     }
 
     private String readManifest(String source, int epoch) throws Exception {
-        HttpURLConnection request = open(source, epoch);
-        try (InputStream stream = request.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096]; int count;
-            while ((count = stream.read(buffer)) != -1) {
-                ensureValid(epoch);
-                if (output.size() + count > 65536) throw new IOException("版本信息超过大小限制");
-                output.write(buffer, 0, count);
-            }
-            return output.toString("UTF-8");
-        } finally { request.disconnect(); if (connection == request) connection = null; }
-    }
-
-    private HttpURLConnection open(String source, int epoch) throws Exception {
-        URL url = new URL(source);
-        for (int redirect = 0; redirect < 6; redirect++) {
-            ensureValid(epoch);
-            if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null) throw new IOException("更新连接必须使用 HTTPS");
-            HttpURLConnection request = (HttpURLConnection) url.openConnection();
-            connection = request;
-            request.setConnectTimeout(8000); request.setReadTimeout(15000);
-            request.setInstanceFollowRedirects(false); request.setUseCaches(false);
-            request.setRequestProperty("Cache-Control", "no-cache");
-            request.setRequestProperty("Accept-Encoding", "identity");
-            request.setRequestProperty("User-Agent", "HongguoTV/" + BuildConfig.VERSION_NAME);
-            int code;
-            try { code = request.getResponseCode(); }
-            catch (Exception failure) { request.disconnect(); throw failure; }
-            ensureValid(epoch);
-            if (code >= 300 && code <= 399) {
-                String location = request.getHeaderField("Location"); request.disconnect();
-                if (location == null) throw new IOException("下载重定向缺少地址");
-                url = new URL(url, location); continue;
-            }
-            if (code != 200) { request.disconnect(); throw new IOException("更新服务返回 HTTP " + code); }
-            return request;
-        }
-        throw new IOException("更新连接重定向次数过多");
+        HttpsFetch client = new HttpsFetch(8000, 15000, () -> ensureValid(epoch));
+        fetch = client;
+        return client.readText(source, 65536);
     }
 
     private boolean canShow() {
@@ -320,7 +284,9 @@ final class AppUpdater {
                     if (progressText != null) progressText.setText(message);
                 });
                 try {
-                    HttpURLConnection request = open(source, epoch);
+                    HttpsFetch client = new HttpsFetch(8000, 15000, () -> ensureValid(epoch));
+                    fetch = client;
+                    HttpURLConnection request = client.open(source);
                     try (InputStream stream = request.getInputStream()) {
                         long length = -1;
                         String lengthHeader = request.getHeaderField("Content-Length");
@@ -334,7 +300,7 @@ final class AppUpdater {
                                 if (now - lastProgress > 250) { updateProgress(bytes, target.bytes, epoch); lastProgress = now; }
                             }
                         });
-                    } finally { request.disconnect(); if (connection == request) connection = null; }
+                    } finally { request.disconnect(); }
                     ensureValid(epoch);
                     verifyArchive(target, partial);
                     if (!partial.renameTo(apk)) throw new IOException("无法保存更新安装包");
@@ -375,22 +341,14 @@ final class AppUpdater {
     }
 
     private void verifyArchive(Manifest target, File file) throws Exception {
-        PackageManager manager = activity.getPackageManager();
-        PackageInfo archive = manager.getPackageArchiveInfo(file.getPath(), PackageManager.GET_SIGNATURES);
-        PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
-        if (archive == null || !UpdatePolicy.matchingArchive(installed.packageName, installed.versionCode,
+        PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
+        PackageInfo archive = ApkVerifier.archive(activity, file);
+        if (!UpdatePolicy.matchingArchive(installed.packageName, installed.versionCode,
                 archive.packageName, archive.versionCode, archive.versionName, target.code, target.name,
-                signerHashes(installed.signatures), signerHashes(archive.signatures)))
+                ApkVerifier.signerHashes(installed.signatures), ApkVerifier.signerHashes(archive.signatures)))
             throw new IOException("安装包的应用、版本或签名不匹配，已停止安装");
-        if (Build.VERSION.SDK_INT >= 24 && archive.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)
+        if (ApkVerifier.exceedsDeviceSdk(archive))
             throw new IOException("设备 Android 版本不满足安装要求");
-    }
-
-    private String[] signerHashes(Signature[] signatures) throws Exception {
-        if (signatures == null) return new String[0];
-        String[] result = new String[signatures.length];
-        for (int i = 0; i < signatures.length; i++) result[i] = UpdatePolicy.hex(MessageDigest.getInstance("SHA-256").digest(signatures[i].toByteArray()));
-        return result;
     }
 
     private String hash(File file) throws Exception {
@@ -751,39 +709,14 @@ final class AppUpdater {
     }
 
     private void installWithPackageInstaller(Manifest target) throws Exception {
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(activity.getPackageName());
-        params.setSize(apk.length());
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
-        int sessionId = installer.createSession(params);
-        boolean committed = false;
-        PackageInstaller.Session session = null;
-        try {
-            session = installer.openSession(sessionId);
-            try (InputStream input = new FileInputStream(apk);
-                 OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
-                byte[] buffer = new byte[32768]; int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                session.fsync(output);
-            }
+        try (InstallerSession session = new InstallerSession(activity, activity.getPackageName(), apk.length())) {
+            session.writeFrom(apk, null);
             rememberInstallHandoff(target, "session");
             Intent callback = new Intent(activity, UpdateInstallReceiver.class);
             callback.setAction(UpdateInstallReceiver.ACTION_STATUS);
-            callback.setData(Uri.parse("hongguo-update://session/" + sessionId));
+            callback.setData(Uri.parse("hongguo-update://session/" + session.id()));
             callback.putExtra(UpdateInstallReceiver.EXTRA_TARGET_CODE, target.code);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-            PendingIntent status = PendingIntent.getBroadcast(activity, sessionId, callback, flags);
-            session.commit(status.getIntentSender());
-            committed = true;
-        } finally {
-            if (session != null) {
-                try { session.close(); } catch (Exception ignored) { }
-            }
-            if (!committed) {
-                try { installer.abandonSession(sessionId); } catch (Exception ignored) { }
-            }
+            session.commit(callback, session.id());
         }
     }
 
@@ -795,7 +728,7 @@ final class AppUpdater {
 
     private void cancelDownload() {
         generation.incrementAndGet();
-        HttpURLConnection active = connection; if (active != null) active.disconnect();
+        HttpsFetch client = fetch; if (client != null) client.disconnect();
         downloading = false; state = latest == null ? "idle" : "available"; message = "已取消下载";
         if (latest != null) defer(latest);
         publish();
@@ -834,7 +767,7 @@ final class AppUpdater {
 
     void destroy() {
         destroyed = true; generation.incrementAndGet();
-        HttpURLConnection active = connection; if (active != null) active.disconnect();
+        HttpsFetch client = fetch; if (client != null) client.disconnect();
         if (installResultReceiverRegistered) {
             try { activity.unregisterReceiver(installResultReceiver); } catch (Exception ignored) { }
             installResultReceiverRegistered = false;

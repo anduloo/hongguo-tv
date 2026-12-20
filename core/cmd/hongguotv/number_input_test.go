@@ -195,7 +195,7 @@ func TestNumberInputExpiryReplacementCancellationAndShutdown(t *testing.T) {
 func TestNumberInputManagementRemainsPrivateToLocalCore(t *testing.T) {
 	m, result, _ := inputFixture(t, "code")
 	s := &server{numberInputs: m}
-	handler := s.withCORS(http.HandlerFunc(s.numberInput))
+	handler := s.withLocalGuard(http.HandlerFunc(s.numberInput))
 	for _, item := range []struct{ host, remote, origin string }{
 		{"192.168.1.2:8797", "192.168.1.5:1234", ""},
 		{"127.0.0.1:8797", "192.168.1.5:1234", ""},

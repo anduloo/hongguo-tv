@@ -13,10 +13,8 @@ final class PlayerRendererPolicy {
     private PlayerRendererPolicy() {}
 
     static boolean primaryPlayback() { return false; }
-    static boolean ffmpegAvailable() { return false; }
 
-    static DefaultRenderersFactory create(Context context, boolean preferFfmpeg,
-                                           boolean pcmAudio, MediaCodecSelector selector) {
+    static DefaultRenderersFactory create(Context context, boolean pcmAudio, MediaCodecSelector selector) {
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(context) {
             @Override protected AudioSink buildAudioSink(Context value, boolean floatOutput,
                                                           boolean playbackParams) {

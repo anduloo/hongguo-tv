@@ -49,7 +49,7 @@ test('Android keeps D-pad and confirm routed through the search focus graph afte
   const beginEditing = activity.slice(beginEditingStart, activity.indexOf('private void completeAccountEditing', beginEditingStart));
   assert.match(beginEditing, /searchNavigationState\.arm\(\)/);
   assert.doesNotMatch(beginEditing, /if \(!documentHasFocus\)[\s\S]*?searchNavigationState\.arm\(\)/);
-  assert.match(activity, /searchConfirmKeyBit\(event.getKeyCode\(\)\)[\s\S]*?remoteKey\(" \+ event\.getKeyCode\(\)/);
+  assert.match(activity, /searchConfirmKeyBit\(event\.getKeyCode\(\)\)[\s\S]*?sendRemoteKey\(event\.getKeyCode\(\), false\)/);
   assert.match(activity, /public void setRemoteNavigationTarget\(boolean active\)[\s\S]*?searchNavigationState\.setRemoteNavigationTarget/);
   assert.match(app, /function remoteKey\(keyCode, repeat\) \{\s*if \(\[19, 20, 21, 22, 23, 66, 160\]/);
 });

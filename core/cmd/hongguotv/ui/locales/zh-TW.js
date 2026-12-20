@@ -1409,6 +1409,7 @@
   "ui.loginInAccount": "在我的帳號中登入紅果帳號。",
   "ui.readingRecommendations": "正在讀取推薦",
   "ui.recommendationFailed": "推薦加載失敗",
-  "ui.reselectChannelRetry": "，重新選擇頻道可重試。"
+  "ui.reselectChannelRetry": "，重新選擇頻道可重試。",
+  "ui.more": "更多"
 };
 }(typeof window !== 'undefined' ? window : this));

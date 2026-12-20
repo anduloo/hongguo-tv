@@ -53,16 +53,16 @@ public class InputKeyPolicyTest {
     }
 
     @Test public void floatingKeyboardKeepsDirectionalKeysEvenWithoutWindowResize() {
-        assertFalse(InputKeyPolicy.routeVerticalKey(true, false));
-        assertFalse(InputKeyPolicy.routeVerticalKey(true, true));
+        assertFalse(InputKeyPolicy.routeVerticalKey(true));
+        assertFalse(InputKeyPolicy.routeVerticalKey(true));
     }
 
     @Test public void appOwnedKeypadKeepsDirectionalKeysEvenIfWindowLooksResized() {
-        assertTrue(InputKeyPolicy.routeVerticalKey(false, true));
+        assertTrue(InputKeyPolicy.routeVerticalKey(false));
     }
 
     @Test public void completedEditingRestoresPageNavigation() {
-        assertTrue(InputKeyPolicy.routeVerticalKey(false, false));
+        assertTrue(InputKeyPolicy.routeVerticalKey(false));
     }
 
     @Test public void searchEditingKeepsVerticalNavigationOnPageRouter() {

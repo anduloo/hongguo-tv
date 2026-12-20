@@ -334,5 +334,5 @@ func TestGuestHistoryBrowserFixture(t *testing.T) {
 		http.FileServer(http.Dir("ui")).ServeHTTP(w, r)
 	})
 	t.Log("guest history UI fixture: http://127.0.0.1:19697/")
-	t.Fatal(http.ListenAndServe("127.0.0.1:19697", s.withCORS(mux)))
+	t.Fatal(http.ListenAndServe("127.0.0.1:19697", s.withLocalGuard(mux)))
 }

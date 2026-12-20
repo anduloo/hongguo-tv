@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -62,10 +63,7 @@ public class CoreService extends Service {
     @Override
     public synchronized void onDestroy() {
         endpoint = null;
-        if (process != null) {
-            process.destroy();
-            process = null;
-        }
+        stopProcess();
         if (logThread != null) {
             logThread.interrupt();
             logThread = null;
@@ -114,6 +112,22 @@ public class CoreService extends Service {
             startupError = "本机服务启动失败，请重试";
             Log.e("HongguoTv", "failed to start core", error);
         }
+    }
+
+    private void stopProcess() {
+        Process running = process;
+        process = null;
+        if (running == null) return;
+        running.destroy();
+        long deadline = SystemClock.uptimeMillis() + 300;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try { running.exitValue(); return; }
+            catch (IllegalThreadStateException alive) {
+                try { Thread.sleep(20); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 26) running.destroyForcibly();
     }
 
     private void consumeLogs(final Process running, final String instanceId) {

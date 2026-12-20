@@ -14,8 +14,7 @@ final class PlayerRendererPolicy {
 
     static boolean primaryPlayback() { return false; }
 
-    static DefaultRenderersFactory create(Context context, boolean forceSoftwareHevc,
-                                           boolean pcmAudio, MediaCodecSelector selector) {
+    static DefaultRenderersFactory create(Context context, boolean pcmAudio, MediaCodecSelector selector) {
         // The selector already applies the bounded system-HEVC retry policy.
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(context) {
             @Override protected AudioSink buildAudioSink(Context value, boolean floatOutput,

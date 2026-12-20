@@ -67,8 +67,8 @@ test('sidebar routing stays local as content grows, skips unavailable entries an
       if (target) c.goFocus(target);
       targets.push(c.document.activeElement.id);
     }
-    assert.deepEqual(targets, ['search', 'history', 'continue', 'settings', 'settings', 'continue', 'continue', 'card-0']);
-    assert.equal(f.reads.moves, 6, 'one focus call per successful move, including Right back to content');
+    assert.deepEqual(targets, ['search', 'history', 'continue', 'settings', 'recommend', 'settings', 'settings', 'card-0']);
+    assert.equal(f.reads.moves, 7, 'one focus call per successful move, including wrap and Right back to content');
     assert.ok(f.reads.content <= 4, 'only the explicit Right destination may be measured');
     assert.ok(f.reads.queries.every(selector => selector === '.side-item, .watching-return'), 'no full-page focus query');
     costs.push(f.reads.sidebar);
@@ -76,9 +76,10 @@ test('sidebar routing stays local as content grows, skips unavailable entries an
   assert.equal(costs[0], costs[1], 'sidebar work does not grow with the number of cards');
 });
 
-test('the first sidebar item wraps upward to the last available item and skips unavailable entries', () => {
+test('the sidebar wraps symmetrically at both ends and skips unavailable entries', () => {
   const f = fixture(40), c = f.context;
   assert.equal(c.moveFrom(f.items[0], 'up'), f.items[6], 'Up from the first item wraps to the bottom');
+  assert.equal(c.moveFrom(f.items[6], 'down'), f.items[0], 'Down from the last item wraps to the top');
   f.items[6].disabled = true;
   f.items[5].visible = false;
   assert.equal(c.moveFrom(f.items[0], 'up'), f.items[4], 'wrap skips unavailable bottom entries');

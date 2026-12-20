@@ -114,5 +114,5 @@ func TestAccountBrowserFixture(t *testing.T) {
 	})
 	mux.Handle("/", http.FileServer(http.Dir("ui")))
 	t.Log("account browser fixture listening at http://127.0.0.1:18797/")
-	t.Fatal(http.ListenAndServe("127.0.0.1:18797", s.withCORS(mux)))
+	t.Fatal(http.ListenAndServe("127.0.0.1:18797", s.withLocalGuard(mux)))
 }

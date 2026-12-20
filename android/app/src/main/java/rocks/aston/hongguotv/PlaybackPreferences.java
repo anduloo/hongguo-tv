@@ -19,125 +19,69 @@ final class PlaybackPreferences {
     @JavascriptInterface
     public void write(String value) {
         if (value == null || value.length() > 4096) throw new IllegalArgumentException("invalid preferences");
-        if (!preferences.edit().putString("settings", value).commit()) {
-            throw new IllegalStateException("preferences were not saved");
-        }
+        if (!preferences.edit().putString("settings", value).commit()) throw new IllegalStateException("preferences were not saved");
     }
 
     @JavascriptInterface
-    public String readSidebarDisplay() {
-        return preferences.getString("sidebarDisplay", "expanded");
-    }
+    public String readSidebarDisplay() { return preferences.getString("sidebarDisplay", "expanded"); }
 
     @JavascriptInterface
     public void writeSidebarDisplay(String value) {
-        if (!"expanded".equals(value) && !"icons".equals(value)) {
-            throw new IllegalArgumentException("invalid sidebar display");
-        }
-        if (!preferences.edit().putString("sidebarDisplay", value).commit()) {
-            throw new IllegalStateException("sidebar display was not saved");
-        }
+        writeEnum("sidebarDisplay", value, "invalid sidebar display", "sidebar display was not saved", "expanded", "icons");
     }
 
     @JavascriptInterface
-    public String readStartupPage() {
-        return preferences.getString("startupPage", "recommend");
-    }
+    public String readStartupPage() { return preferences.getString("startupPage", "recommend"); }
 
     @JavascriptInterface
     public void writeStartupPage(String value) {
-        if (!"recommend".equals(value) && !"rank".equals(value) && !"new".equals(value) &&
-                !"history".equals(value) && !"favorites".equals(value)) {
-            throw new IllegalArgumentException("invalid startup page");
-        }
-        if (!preferences.edit().putString("startupPage", value).commit()) {
-            throw new IllegalStateException("startup page was not saved");
-        }
+        writeEnum("startupPage", value, "invalid startup page", "startup page was not saved", "recommend", "rank", "new", "history", "favorites");
     }
 
     @JavascriptInterface
-    public String readLocale() {
-        return preferences.getString("locale", "zh-CN");
-    }
+    public String readLocale() { return preferences.getString("locale", "zh-CN"); }
 
     @JavascriptInterface
-    public boolean hasLocaleOverride() {
-        return preferences.contains("locale");
-    }
+    public boolean hasLocaleOverride() { return preferences.contains("locale"); }
 
     @JavascriptInterface
-    public String readSystemLocale() {
-        return Locale.getDefault().toLanguageTag();
-    }
+    public String readSystemLocale() { return Locale.getDefault().toLanguageTag(); }
 
     @JavascriptInterface
     public void writeLocale(String value) {
-        if (!"zh-CN".equals(value) && !"zh-TW".equals(value) && !"ja-JP".equals(value)) {
-            throw new IllegalArgumentException("invalid locale");
-        }
-        if (!preferences.edit().putString("locale", value).commit()) {
-            throw new IllegalStateException("locale was not saved");
-        }
+        writeEnum("locale", value, "invalid locale", "locale was not saved", "zh-CN", "zh-TW", "ja-JP");
     }
 
     @JavascriptInterface
-    public String readAutoCinema() {
-        return preferences.getString("autoCinema", "enabled");
-    }
+    public String readAutoCinema() { return preferences.getString("autoCinema", "enabled"); }
 
     @JavascriptInterface
     public void writeAutoCinema(String value) {
-        if (!"enabled".equals(value) && !"disabled".equals(value)) {
-            throw new IllegalArgumentException("invalid auto cinema preference");
-        }
-        if (!preferences.edit().putString("autoCinema", value).commit()) {
-            throw new IllegalStateException("auto cinema preference was not saved");
-        }
+        writeEnum("autoCinema", value, "invalid auto cinema preference", "auto cinema preference was not saved", "enabled", "disabled");
     }
 
     @JavascriptInterface
-    public String readRecommendationAutoCinema() {
-        return preferences.getString("recommendationAutoCinema", "disabled");
-    }
+    public String readRecommendationAutoCinema() { return preferences.getString("recommendationAutoCinema", "disabled"); }
 
     @JavascriptInterface
     public void writeRecommendationAutoCinema(String value) {
-        if (!"enabled".equals(value) && !"disabled".equals(value)) {
-            throw new IllegalArgumentException("invalid recommendation auto cinema preference");
-        }
-        if (!preferences.edit().putString("recommendationAutoCinema", value).commit()) {
-            throw new IllegalStateException("recommendation auto cinema preference was not saved");
-        }
+        writeEnum("recommendationAutoCinema", value, "invalid recommendation auto cinema preference", "recommendation auto cinema preference was not saved", "enabled", "disabled");
     }
 
     @JavascriptInterface
-    public String readRecommendationDirection() {
-        return preferences.getString("recommendationDirection", "all");
-    }
+    public String readRecommendationDirection() { return preferences.getString("recommendationDirection", "all"); }
 
     @JavascriptInterface
     public void writeRecommendationDirection(String value) {
-        if (!"all".equals(value) && !"landscape".equals(value) && !"portrait".equals(value)) {
-            throw new IllegalArgumentException("invalid recommendation direction");
-        }
-        if (!preferences.edit().putString("recommendationDirection", value).commit()) {
-            throw new IllegalStateException("recommendation direction was not saved");
-        }
+        writeEnum("recommendationDirection", value, "invalid recommendation direction", "recommendation direction was not saved", "all", "landscape", "portrait");
     }
 
     @JavascriptInterface
-    public String readPlaybackMenuHint() {
-        return preferences.getString("playbackMenuHint", "unseen");
-    }
+    public String readPlaybackMenuHint() { return preferences.getString("playbackMenuHint", "unseen"); }
 
     @JavascriptInterface
     public void writePlaybackMenuHint(String value) {
-        if (!"seen".equals(value) && !"unseen".equals(value)) {
-            throw new IllegalArgumentException("invalid playback menu hint state");
-        }
-        if (!preferences.edit().putString("playbackMenuHint", value).commit()) {
-            throw new IllegalStateException("playback menu hint state was not saved");
-        }
+        writeEnum("playbackMenuHint", value, "invalid playback menu hint state", "playback menu hint state was not saved", "seen", "unseen");
     }
 
     @JavascriptInterface
@@ -167,5 +111,14 @@ final class PlaybackPreferences {
         if (!preferences.edit().remove("media3Engine").remove("media3WebView").remove("media3ExpiresAt").commit()) {
             throw new IllegalStateException("Media3 preference was not cleared");
         }
+    }
+
+    private void writeEnum(String key, String value, String invalidMessage, String savedMessage, String... allowed) {
+        for (String candidate : allowed) {
+            if (!candidate.equals(value)) continue;
+            if (!preferences.edit().putString(key, value).commit()) throw new IllegalStateException(savedMessage);
+            return;
+        }
+        throw new IllegalArgumentException(invalidMessage);
     }
 }

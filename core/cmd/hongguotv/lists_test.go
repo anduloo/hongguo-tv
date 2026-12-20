@@ -251,7 +251,7 @@ func TestListsArePrivateAndReservationsRequireLogin(t *testing.T) {
 		r.RemoteAddr = "127.0.0.1:4567"
 		r.Header.Set("Origin", "https://evil.example")
 		w := httptest.NewRecorder()
-		s.withCORS(mux).ServeHTTP(w, r)
+		s.withLocalGuard(mux).ServeHTTP(w, r)
 		if w.Code != 403 {
 			t.Errorf("%s exposed", path)
 		}
@@ -259,7 +259,7 @@ func TestListsArePrivateAndReservationsRequireLogin(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://127.0.0.1:8797/api/v1/lists/reservations", nil)
 	r.RemoteAddr = "127.0.0.1:4567"
 	w := httptest.NewRecorder()
-	s.withCORS(mux).ServeHTTP(w, r)
+	s.withLocalGuard(mux).ServeHTTP(w, r)
 	if w.Code != 401 {
 		t.Errorf("guest reservations = %d", w.Code)
 	}

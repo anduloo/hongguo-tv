@@ -93,7 +93,7 @@ func TestLegacySearchRoutesUseSharedAppSearch(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/search", s.search)
 	mux.HandleFunc("/api/v1/Search", s.search)
-	handler := s.withCORS(mux)
+	handler := s.withLocalGuard(mux)
 	for _, path := range []string{"/api/v1/search", "/api/v1/Search"} {
 		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8797"+path+"?q=%E7%BB%9F%E4%B8%80%E6%90%9C%E7%B4%A2", nil)
 		req.RemoteAddr = "127.0.0.1:4567"
@@ -486,7 +486,7 @@ func TestAccountCloudAckFailureAndReplacement(t *testing.T) {
 
 func TestAccountProtectedRoutes(t *testing.T) {
 	s := &server{}
-	h := s.withCORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	h := s.withLocalGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	for _, tt := range []struct {
 		remote, origin string
 		status         int

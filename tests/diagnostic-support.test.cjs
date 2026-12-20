@@ -38,6 +38,7 @@ function fixture() {
       if (selector === '.support-method-option.is-selected') return ['wechat', 'alipay'].map(method => nodes['support-method-' + method]).find(node => node.classList.contains('is-selected'));
       throw new Error('Unexpected selector: ' + selector);
     } }, goFocus: node => focus.push(node), focusables: () => [nodes['player-diagnostics-support']],
+    isFocusTarget: node => node === nodes['player-diagnostics-support'],
     firstContentFocus() { throw new Error('Must restore the diagnostic entry'); }
   });
   vm.runInContext(functions, c);

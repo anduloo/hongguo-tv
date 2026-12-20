@@ -7,8 +7,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Parcelable;
 
 public final class UpdateInstallReceiver extends BroadcastReceiver {
     static final String ACTION_STATUS = "rocks.aston.hongguotv.UPDATE_INSTALL_STATUS";
@@ -29,11 +27,7 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
             if (startUserConfirmation(context, intent, targetCode)) {
                 notifyApp(context, targetCode, status, "");
             } else {
-                int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
-                if (sessionId >= 0) {
-                    try { context.getPackageManager().getPackageInstaller().abandonSession(sessionId); }
-                    catch (Exception ignored) { }
-                }
+                InstallCallback.abandon(context, intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1));
                 saveFailure(preferences, targetCode, PackageInstaller.STATUS_FAILURE,
                         "系统无法打开安装确认界面");
                 notifyApp(context, targetCode, PackageInstaller.STATUS_FAILURE, "系统无法打开安装确认界面");
@@ -54,18 +48,14 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
     }
 
     private boolean startUserConfirmation(Context context, Intent statusIntent, int targetCode) {
-        Intent confirmation = parcelableIntent(statusIntent);
+        Intent confirmation = InstallCallback.confirmation(statusIntent);
         if (confirmation != null) {
             try {
                 confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(confirmation);
                 return true;
             } catch (Exception ignored) { }
-            int sessionId = statusIntent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
-            if (sessionId >= 0) {
-                try { context.getPackageManager().getPackageInstaller().abandonSession(sessionId); }
-                catch (Exception ignored) { }
-            }
+            InstallCallback.abandon(context, statusIntent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1));
         }
         try {
             Intent install = new Intent(Intent.ACTION_VIEW);
@@ -78,16 +68,6 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
             return true;
         } catch (Exception ignored) {
             return false;
-        }
-    }
-
-    private Intent parcelableIntent(Intent statusIntent) {
-        try {
-            if (Build.VERSION.SDK_INT >= 33) return statusIntent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            Parcelable value = statusIntent.getParcelableExtra(Intent.EXTRA_INTENT);
-            return value instanceof Intent ? (Intent) value : null;
-        } catch (Exception ignored) {
-            return null;
         }
     }
 

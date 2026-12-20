@@ -129,7 +129,6 @@ final class TvHomeChannelManager {
             }
         }
     }
-
     private static void requestBrowsableOnce(Context context, long channelId) {
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String key = BROWSE_REQUEST_PREFIX + channelId;
@@ -172,7 +171,6 @@ final class TvHomeChannelManager {
             }
         }
     }
-
     private void syncNow(JSONArray source) {
         synchronized (PROVIDER_LOCK) {
             try {
@@ -186,32 +184,39 @@ final class TvHomeChannelManager {
                 LinkedHashMap<String, JSONObject> desired = parsePrograms(source, preferences);
                 Map<String, Long> existing = readPrograms(context, channelId);
                 if (existing == null) return;
+                SharedPreferences.Editor rows = preferences.edit();
                 for (Map.Entry<String, Long> row : existing.entrySet()) {
                     JSONObject item = desired.remove(row.getKey());
-                    if (item == null) {
-                        context.getContentResolver().delete(TvContractCompat.buildPreviewProgramUri(row.getValue()), null, null);
-                        preferences.edit().remove(PROGRAM_ROW_PREFIX + row.getValue()).commit();
-                    } else {
-                        ContentValues values = programValues(context, channelId, item);
-                        context.getContentResolver().update(TvContractCompat.buildPreviewProgramUri(row.getValue()), values, null, null);
-                        preferences.edit().putString(PROGRAM_ROW_PREFIX + row.getValue(), row.getKey()).commit();
+                    try {
+                        if (item == null) {
+                            context.getContentResolver().delete(TvContractCompat.buildPreviewProgramUri(row.getValue()), null, null);
+                            rows.remove(PROGRAM_ROW_PREFIX + row.getValue());
+                        } else {
+                            ContentValues values = programValues(context, channelId, item);
+                            context.getContentResolver().update(TvContractCompat.buildPreviewProgramUri(row.getValue()), values, null, null);
+                            rows.putString(PROGRAM_ROW_PREFIX + row.getValue(), row.getKey());
+                        }
+                    } catch (RuntimeException error) {
+                        Log.w(TAG, "Unable to update home-screen program", error);
                     }
                 }
                 for (Map.Entry<String, JSONObject> row : desired.entrySet()) {
-                    Uri inserted = context.getContentResolver().insert(TvContractCompat.PreviewPrograms.CONTENT_URI,
-                            programValues(context, channelId, row.getValue()));
-                    if (inserted != null) {
-                        preferences.edit().putString(PROGRAM_ROW_PREFIX + ContentUris.parseId(inserted), row.getKey()).commit();
+                    try {
+                        Uri inserted = context.getContentResolver().insert(TvContractCompat.PreviewPrograms.CONTENT_URI,
+                                programValues(context, channelId, row.getValue()));
+                        if (inserted != null) rows.putString(PROGRAM_ROW_PREFIX + ContentUris.parseId(inserted), row.getKey());
+                    } catch (RuntimeException error) {
+                        Log.w(TAG, "Unable to insert home-screen program", error);
                     }
                 }
+                rows.commit();
             } catch (SecurityException | IllegalArgumentException error) {
-                Log.w(TAG, "TV provider rejected recommendation update", error);
+                Log.w(TAG, "TV provider rejected channel creation", error);
             } catch (RuntimeException error) {
-                Log.w(TAG, "TV provider unavailable during recommendation update", error);
+                Log.w(TAG, "TV provider unavailable", error);
             }
         }
     }
-
     private static LinkedHashMap<String, JSONObject> parsePrograms(JSONArray source, SharedPreferences preferences) {
         LinkedHashMap<String, JSONObject> result = new LinkedHashMap<>();
         for (int i = 0; i < source.length() && result.size() < HomeChannelPolicy.MAX_PROGRAMS; i++) {

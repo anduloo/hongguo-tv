@@ -282,7 +282,9 @@ html.android-shell #playback-command-menu { display: none !important; }
 .control-content > svg { display: block; flex: 0 0 20px; width: 20px; height: 20px; margin-right: 7px; }
 .control-content > .control-label { display: block; flex: 0 0 auto; line-height: 1.25; }
 .control-button.is-focused, .control-button:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 3px #fff; background: rgba(255,255,255,.2); }
-/* Keep the default row compact while showing a control label only on focus. */
+/* Keep the default row compact while showing a control label only on focus.
+   The focused label floats above its fixed-width button so moving along the
+   row never reflows or shifts the neighbouring controls. */
 .playback-buttons .control-button.has-icon {
   position: relative;
   z-index: 1;
@@ -297,18 +299,25 @@ html.android-shell #playback-command-menu { display: none !important; }
 .playback-buttons .control-button.has-icon .control-content > svg { margin-right: 0; }
 .playback-buttons .control-button.has-icon .control-label {
   display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
   max-width: 220px;
+  padding: 6px 10px;
   overflow: hidden;
+  color: #fff;
+  background: rgba(20,20,25,.92);
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 7px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  line-height: 1.25;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .playback-buttons .control-button.has-icon.is-focused .control-label,
-.playback-buttons .control-button.has-icon:focus:not(.pointer-focus-muted) .control-label { display: block; flex: 0 1 auto; }
-.playback-buttons .control-button.has-icon.is-focused,
-.playback-buttons .control-button.has-icon:focus:not(.pointer-focus-muted) { flex: 0 1 auto; width: auto; min-width: 44px; }
-.playback-buttons .control-button.has-icon.is-focused .control-content,
-.playback-buttons .control-button.has-icon:focus:not(.pointer-focus-muted) .control-content { width: auto; max-width: 240px; }
-.playback-buttons .control-button.has-icon.is-focused .control-content > svg,
-.playback-buttons .control-button.has-icon:focus:not(.pointer-focus-muted) .control-content > svg { margin-right: 7px; }
+.playback-buttons .control-button.has-icon:focus:not(.pointer-focus-muted) .control-label { display: block; }
 .time-label { flex: 0 0 auto; font-size: 15px; }
 .progress-track { flex: 1; height: 4px; background: rgba(255,255,255,.35); border-radius: 4px; }
 .progress-track span { display: block; width: 0; height: 100%; background: #f35d7b; border-radius: inherit; }

@@ -223,7 +223,7 @@ func TestPhoneSearchBoundaryAndSharedAssets(t *testing.T) {
 	req := httptest.NewRequest("POST", "http://"+m.host+"/api/v1/search/phone", nil)
 	req.RemoteAddr = "192.168.2.1:1234"
 	w := httptest.NewRecorder()
-	s.withCORS(http.HandlerFunc(s.phoneSearch)).ServeHTTP(w, req)
+	s.withLocalGuard(http.HandlerFunc(s.phoneSearch)).ServeHTTP(w, req)
 	if w.Code != 403 {
 		t.Fatal("LAN activated private API")
 	}
