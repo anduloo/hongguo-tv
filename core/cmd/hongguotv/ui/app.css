@@ -1431,3 +1431,112 @@ body[data-layout="tv"] .account-action { min-height: 58px; padding: 0 22px; font
 /* Headings */
 body[data-layout="tv"] h1 { font-size: 36px; }
 body[data-layout="tv"] h2 { font-size: 28px; }
+
+
+/* ============================================================
+   960x540 compact tier — applies on top of the 10-foot TV layout
+   when the WebView CSS viewport is narrow (e.g. 1080p panel at
+   density 2, or an actual 960x540 screen). Keeps the same focus
+   geometry and native-player bounds; only scales measurements.
+   ============================================================ */
+@media (max-width: 1100px) {
+  /* Navigation rail */
+  body[data-layout="tv"] .sidebar { flex-basis: 64px; min-height: 64px; padding: 5px 16px; gap: 4px; }
+  body[data-layout="tv"] .brand { flex-basis: 122px; gap: 8px; padding-right: 10px; font-size: 17px; }
+  body[data-layout="tv"] .brand-mark { width: 28px; height: 28px; }
+  body[data-layout="tv"] .side-nav { gap: 4px; }
+  body[data-layout="tv"] .side-item { flex-basis: 70px; width: 70px; min-height: 56px; padding: 4px 3px; gap: 3px; font-size: 12px; border-radius: 10px; }
+  body[data-layout="tv"] .side-item .side-icon { width: 22px; height: 22px; }
+  body[data-layout="tv"] .side-item.is-focused,
+  body[data-layout="tv"] .side-item:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 3px #fff; }
+  body[data-layout="tv"] .sidebar-bottom { gap: 4px; }
+  body[data-layout="tv"] .watching-return-wrap { flex-basis: 150px; margin-left: 8px; }
+  body[data-layout="tv"] .watching-return { min-height: 42px; padding: 4px; }
+  body[data-layout="tv"] .watching-return-poster { flex-basis: 26px; width: 26px; height: 36px; }
+  body[data-layout="tv"] .watching-return-copy strong { font-size: 12px; }
+  body[data-layout="tv"] .app-shell.sidebar-icons .sidebar { flex-basis: 64px; }
+  body[data-layout="tv"] .app-shell.sidebar-icons .side-icon { width: 22px; height: 22px; }
+
+  /* Playback page */
+  body[data-layout="tv"] .top-bar { min-height: 54px; padding: 8px 20px; }
+  body[data-layout="tv"] .channel-tabs { gap: 4px; padding: 3px; }
+  body[data-layout="tv"] .channel-tab { min-width: 62px; padding: 7px 12px; font-size: 13px; }
+  body[data-layout="tv"] .channel-tab.is-focused,
+  body[data-layout="tv"] .channel-tab:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 3px #fff; }
+  body[data-layout="tv"] .page-context { width: 96px; font-size: 13px; }
+  body[data-layout="tv"] .top-status { font-size: 12px; }
+  body[data-layout="tv"] .hero-top-copy { top: 58px; left: 20px; gap: 5px; }
+  body[data-layout="tv"] .hero-top-copy strong { font-size: 16px; }
+  body[data-layout="tv"] .hero-top-copy span { font-size: 12px; }
+  body[data-layout="tv"] .hero-top-right { top: 60px; right: 20px; font-size: 12px; }
+  body[data-layout="tv"] .hero-top-right strong { font-size: 14px; }
+  body[data-layout="tv"] .hero-title { bottom: 150px; left: 6%; font-size: 20px; }
+  body[data-layout="tv"] .hero-episode { bottom: 127px; left: 6%; font-size: 14px; }
+  body[data-layout="tv"] .hero-summary { bottom: 92px; left: 6%; font-size: 13px; max-height: 34px; }
+  body[data-layout="tv"] .bottom-controls { right: 16px; bottom: 10px; left: 16px; gap: 8px; }
+  body[data-layout="tv"] .playback-timeline,
+  body[data-layout="tv"] .playback-buttons { gap: 8px; }
+  body[data-layout="tv"] .control-button { min-height: 40px; padding: 7px 10px; font-size: 14px; border-radius: 8px; }
+  body[data-layout="tv"] .playback-buttons .control-button.has-icon { flex-basis: 40px; width: 40px; min-width: 40px; height: 40px; padding: 7px 10px; }
+  body[data-layout="tv"] .playback-buttons .control-button.has-icon .control-content { width: 20px; height: 22px; }
+  body[data-layout="tv"] .playback-buttons .control-button.has-icon .control-label { font-size: 12px; padding: 6px 10px; bottom: calc(100% + 10px); }
+  body[data-layout="tv"] .control-button.is-focused,
+  body[data-layout="tv"] .control-button:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 3px #fff; }
+  body[data-layout="tv"] .right-actions { right: 14px; gap: 10px; }
+  body[data-layout="tv"] .round-action { min-width: 46px; padding: 5px; border-radius: 10px; }
+  body[data-layout="tv"] .round-action span { font-size: 20px; }
+  body[data-layout="tv"] .round-action small { font-size: 11px; }
+
+  /* Grid pages */
+  body[data-layout="tv"] .search-results,
+  body[data-layout="tv"] .new-grid,
+  body[data-layout="tv"] .library-grid,
+  body[data-layout="tv"] .follow-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; }
+  body[data-layout="tv"] .search-result-card-title,
+  body[data-layout="tv"] .new-card-title,
+  body[data-layout="tv"] .library-card-title { font-size: 15px; }
+  body[data-layout="tv"] .search-result-card-meta,
+  body[data-layout="tv"] .new-card-meta,
+  body[data-layout="tv"] .library-card-meta { font-size: 11px; }
+  body[data-layout="tv"] .follow-card-copy strong { font-size: 15px; }
+  body[data-layout="tv"] .follow-card-copy > span:not(.follow-card-status) { font-size: 11px; }
+  body[data-layout="tv"] .search-input { min-height: 42px; font-size: 15px; }
+  body[data-layout="tv"] .search-submit,
+  body[data-layout="tv"] .new-filter,
+  body[data-layout="tv"] .library-tab,
+  body[data-layout="tv"] .follow-tab { min-height: 38px; padding: 0 14px; font-size: 14px; }
+  body[data-layout="tv"] .search-page,
+  body[data-layout="tv"] .page-workspace { padding: 14px 20px 34px; }
+
+  /* Rank page */
+  body[data-layout="tv"] .rank-row { grid-template-columns: 40px 104px minmax(0,1fr) 82px; gap: 12px; min-height: 116px; }
+  body[data-layout="tv"] .rank-row-rank { font-size: 24px; }
+  body[data-layout="tv"] .rank-row-image { width: 104px; height: 116px; }
+  body[data-layout="tv"] .rank-row-title { font-size: 16px; }
+  body[data-layout="tv"] .rank-row-meta,
+  body[data-layout="tv"] .rank-row-intro { font-size: 12px; }
+  body[data-layout="tv"] .rank-row-heat { font-size: 13px; }
+  body[data-layout="tv"] .rank-row-play,
+  body[data-layout="tv"] .rank-row-actor { min-height: 36px; padding: 0 12px; font-size: 13px; }
+  body[data-layout="tv"] .rank-side button,
+  body[data-layout="tv"] .rank-tab { min-height: 38px; padding: 0 12px; font-size: 13px; }
+
+  /* Settings / account */
+  body[data-layout="tv"] .settings-card,
+  body[data-layout="tv"] .support-card { padding: 16px; font-size: 14px; }
+  body[data-layout="tv"] .settings-card h2,
+  body[data-layout="tv"] .settings-card strong { font-size: 18px; }
+  body[data-layout="tv"] .settings-card p,
+  body[data-layout="tv"] .settings-card span { font-size: 13px; }
+  body[data-layout="tv"] .toggle,
+  body[data-layout="tv"] .account-action { min-height: 38px; padding: 0 14px; font-size: 14px; }
+
+  /* Headings and section padding */
+  body[data-layout="tv"] h1 { font-size: 24px; }
+  body[data-layout="tv"] h2 { font-size: 19px; }
+  body[data-layout="tv"] .page-context,
+  body[data-layout="tv"] .settings-heading,
+  body[data-layout="tv"] .search-heading,
+  body[data-layout="tv"] .new-heading,
+  body[data-layout="tv"] .rank-heading-row { padding-left: 20px; padding-right: 20px; }
+}
