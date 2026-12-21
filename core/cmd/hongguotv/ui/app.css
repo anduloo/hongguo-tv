@@ -1258,3 +1258,176 @@ html.native-playback .hero-video { display: none !important; }
 .repair-status { min-height:1.6em; margin:.4rem 0 1rem; }
 .repair-settings-card .app-update-actions { margin-top:.5rem; }
 .player-repair-action { min-height:3.2rem; padding:.65rem 1rem; }
+
+
+/* ============================================================
+   10-foot TV layout — enabled by HongguoLayoutSettings (body[data-layout="tv"]).
+   Reorders the shell to a top navigation rail and scales content for
+   viewing distance. Native playback bounds are recomputed by syncNativePlayerBounds
+   when the mode changes; avoid transform/zoom on playback layers.
+   ============================================================ */
+body[data-layout="tv"] .app-shell {
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body[data-layout="tv"] .sidebar {
+  order: 0;
+  flex: 0 0 112px;
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 34px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+  border-right: 0;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  background: #15151c;
+}
+body[data-layout="tv"] .brand {
+  height: auto;
+  flex: 0 0 190px;
+  gap: 14px;
+  padding: 0 20px 0 0;
+  font-size: 28px;
+}
+body[data-layout="tv"] .brand-mark { width: 46px; height: 46px; }
+body[data-layout="tv"] .side-nav {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body[data-layout="tv"] .side-item {
+  flex: 0 0 112px;
+  width: 112px;
+  min-height: 92px;
+  padding: 8px 6px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  font-size: 18px;
+  text-align: center;
+  border-radius: 14px;
+}
+body[data-layout="tv"] .side-item .side-icon { width: 34px; height: 34px; }
+body[data-layout="tv"] .side-item.is-focused,
+body[data-layout="tv"] .side-item:focus:not(.pointer-focus-muted) {
+  box-shadow: 0 0 0 4px #fff;
+  transform: none;
+}
+body[data-layout="tv"] .side-item.is-active { background: rgba(243,93,123,.26); }
+body[data-layout="tv"] .sidebar-bottom {
+  margin: 0 0 0 auto;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+body[data-layout="tv"] .sidebar-bottom .side-item + .side-item { margin: 0; }
+body[data-layout="tv"] .watching-return-wrap {
+  margin: 0 0 0 14px;
+  padding: 0;
+  border: 0;
+  flex: 0 0 230px;
+}
+body[data-layout="tv"] .watching-return { min-height: 64px; padding: 6px; }
+body[data-layout="tv"] .watching-return-poster { flex-basis: 38px; width: 38px; height: 52px; }
+body[data-layout="tv"] .watching-return-copy strong { font-size: 17px; }
+
+body[data-layout="tv"] .app-shell.sidebar-icons .sidebar { flex-basis: 112px; }
+body[data-layout="tv"] .app-shell.sidebar-icons .side-item > span { display: inline; }
+body[data-layout="tv"] .app-shell.sidebar-icons .side-item {
+  display: flex;
+  padding: 8px 6px;
+  text-align: center;
+}
+body[data-layout="tv"] .app-shell.sidebar-icons .main-surface { width: 100%; }
+body[data-layout="tv"] .app-shell.sidebar-icons .side-icon { width: 34px; height: 34px; }
+
+body[data-layout="tv"] .main-surface { width: 100%; }
+
+/* Playback page — enlarge controls without touching native overlay geometry */
+body[data-layout="tv"] .top-bar { min-height: 96px; padding: 18px 48px; }
+body[data-layout="tv"] .channel-tabs { gap: 8px; padding: 6px; }
+body[data-layout="tv"] .channel-tab { min-width: 104px; padding: 14px 24px; font-size: 21px; }
+body[data-layout="tv"] .channel-tab.is-focused,
+body[data-layout="tv"] .channel-tab:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 4px #fff; }
+body[data-layout="tv"] .page-context { width: 150px; font-size: 21px; }
+body[data-layout="tv"] .top-status { font-size: 17px; }
+body[data-layout="tv"] .hero-top-copy { top: 104px; left: 48px; gap: 10px; }
+body[data-layout="tv"] .hero-top-copy strong { font-size: 25px; }
+body[data-layout="tv"] .hero-top-copy span { font-size: 19px; }
+body[data-layout="tv"] .hero-top-right { top: 108px; right: 48px; font-size: 18px; }
+body[data-layout="tv"] .hero-top-right strong { font-size: 21px; }
+body[data-layout="tv"] .hero-title { bottom: 250px; left: 6%; font-size: 32px; }
+body[data-layout="tv"] .hero-episode { bottom: 212px; left: 6%; font-size: 21px; }
+body[data-layout="tv"] .hero-summary { bottom: 154px; left: 6%; font-size: 19px; max-height: 54px; }
+body[data-layout="tv"] .control-button { min-height: 62px; padding: 12px 16px; font-size: 20px; border-radius: 10px; }
+body[data-layout="tv"] .playback-buttons .control-button.has-icon { flex-basis: 62px; width: 62px; min-width: 62px; }
+body[data-layout="tv"] .playback-buttons .control-button.has-icon .control-content { width: 30px; height: 32px; }
+body[data-layout="tv"] .playback-buttons .control-button.has-icon .control-label { font-size: 18px; padding: 9px 14px; bottom: calc(100% + 14px); }
+body[data-layout="tv"] .control-button.is-focused,
+body[data-layout="tv"] .control-button:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 4px #fff; }
+
+/* Grid pages — 7 columns to 4 */
+body[data-layout="tv"] .search-results,
+body[data-layout="tv"] .new-grid,
+body[data-layout="tv"] .library-grid,
+body[data-layout="tv"] .follow-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 34px 28px;
+}
+body[data-layout="tv"] .search-result-card-title,
+body[data-layout="tv"] .new-card-title,
+body[data-layout="tv"] .library-card-title { font-size: 22px; }
+body[data-layout="tv"] .search-result-card-meta,
+body[data-layout="tv"] .new-card-meta,
+body[data-layout="tv"] .library-card-meta { font-size: 17px; }
+body[data-layout="tv"] .follow-card-copy strong { font-size: 22px; }
+body[data-layout="tv"] .follow-card-copy > span:not(.follow-card-status) { font-size: 17px; }
+body[data-layout="tv"] .search-input { min-height: 62px; font-size: 22px; }
+body[data-layout="tv"] .search-submit,
+body[data-layout="tv"] .new-filter,
+body[data-layout="tv"] .library-tab,
+body[data-layout="tv"] .follow-tab { min-height: 56px; padding: 0 22px; font-size: 20px; }
+
+/* Rank page */
+body[data-layout="tv"] .rank-row {
+  grid-template-columns: 68px 170px minmax(0,1fr) 130px;
+  gap: 24px;
+  min-height: 210px;
+}
+body[data-layout="tv"] .rank-row-rank { font-size: 42px; }
+body[data-layout="tv"] .rank-row-image { width: 170px; height: 210px; }
+body[data-layout="tv"] .rank-row-title { font-size: 28px; }
+body[data-layout="tv"] .rank-row-meta,
+body[data-layout="tv"] .rank-row-intro { font-size: 18px; }
+body[data-layout="tv"] .rank-row-heat { font-size: 21px; }
+body[data-layout="tv"] .rank-row-play,
+body[data-layout="tv"] .rank-row-actor { min-height: 58px; padding: 0 20px; font-size: 20px; }
+body[data-layout="tv"] .rank-row.is-focused,
+body[data-layout="tv"] .rank-row:focus:not(.pointer-focus-muted) { box-shadow: 0 0 0 4px #fff; }
+body[data-layout="tv"] .rank-side button,
+body[data-layout="tv"] .rank-tab { min-height: 56px; padding: 0 20px; font-size: 19px; }
+
+/* Settings / account cards */
+body[data-layout="tv"] .settings-card,
+body[data-layout="tv"] .support-card { max-width: 1300px; padding: 32px; font-size: 20px; }
+body[data-layout="tv"] .settings-card h2,
+body[data-layout="tv"] .settings-card strong { font-size: 26px; }
+body[data-layout="tv"] .settings-card p,
+body[data-layout="tv"] .settings-card span { font-size: 19px; }
+body[data-layout="tv"] .toggle,
+body[data-layout="tv"] .account-action { min-height: 58px; padding: 0 22px; font-size: 20px; }
+
+/* Headings */
+body[data-layout="tv"] h1 { font-size: 36px; }
+body[data-layout="tv"] h2 { font-size: 28px; }

@@ -379,6 +379,12 @@
           <div class="app-update-actions"><button class="sidebar-display-action account-action" id="sidebar-display-expanded" data-mode="expanded" data-focus="sidebar-display-expanded" aria-pressed="false" data-i18n="settings.sidebarExpanded">展开显示</button><button class="sidebar-display-action account-action" id="sidebar-display-icons" data-mode="icons" data-focus="sidebar-display-icons" aria-pressed="false" data-i18n="settings.sidebarIcons">仅显示图标</button></div>
           <p id="sidebar-display-state" role="status" aria-live="polite"></p>
         </div>
+        <div class="settings-card app-update-card" id="layout-settings">
+          <h2 data-i18n="settings.layoutTitle">界面布局</h2>
+          <p data-i18n="settings.layoutDescription">电视布局将导航栏移到顶部，放大文字与卡片，适合远距离观看。切换后立即生效。</p>
+          <div class="app-update-actions"><button class="layout-action account-action" data-mode="desktop" data-focus="layout-desktop" aria-pressed="false" data-i18n="settings.layoutDesktop">电脑布局</button><button class="layout-action account-action" data-mode="tv" data-focus="layout-tv" aria-pressed="false" data-i18n="settings.layoutTv">电视布局</button></div>
+          <p id="layout-state" role="status" aria-live="polite"></p>
+        </div>
         <div class="settings-card app-update-card" id="startup-page-settings">
           <h2 data-i18n="settings.startupPage">启动页面</h2>
           <p data-i18n="settings.startupPageDescription">选择打开应用时显示的页面。返回前台时保持原页面。</p>
@@ -719,6 +725,7 @@
   <script src="/recommendation-auto-cinema.js"></script>
   <script src="/recommendation-direction.js"></script>
   <script src="/sidebar-settings.js"></script>
+  <script src="/layout-settings.js"></script>
   <script src="/watching-return.js"></script>
   <script src="/startup-page.js"></script>
   <script src="/announcements.js"></script>

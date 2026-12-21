@@ -48,6 +48,7 @@ function fixture(cardCount) {
     actorWorksOpen: false, detailCastOpen: false, confirmOpen: false, playbackCommandMenuOpen: false,
     playerOptionsOpen: false, discussionOpen: false, endRecommendations: null, detailModalOpen: false,
     androidShell: true, lastPageFocus: {}, pageMode: () => 'history',
+    layoutSettings: {mode: () => 'desktop'},
     zoneOf: element => element.zone, firstContentFocus: () => cards[0],
     revealSidebarFocus() {}
   });

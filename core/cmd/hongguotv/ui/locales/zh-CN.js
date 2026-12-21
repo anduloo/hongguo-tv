@@ -1414,6 +1414,12 @@
     ,'ui.recommendationFailed': '推荐加载失败'
     ,'ui.reselectChannelRetry': '，重新选择频道可重试。'
     ,'ui.more': '更多'
+    ,'settings.layoutTitle': '界面布局'
+    ,'settings.layoutDescription': '电视布局将导航栏移到顶部，放大文字与卡片，适合远距离观看。切换后立即生效。'
+    ,'settings.layoutDesktop': '电脑布局'
+    ,'settings.layoutTv': '电视布局'
+    ,'settings.currentDesktop': '当前：电脑布局'
+    ,'settings.currentTv': '当前：电视布局'
   };
   if (typeof module === 'object' && module.exports) module.exports = root.HongguoLocales;
 }(this));

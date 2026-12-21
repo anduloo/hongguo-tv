@@ -101,7 +101,8 @@ test('settings remote focus follows the visible card order and keeps version upd
     coreConnectionModalOpen: false,
     scanModalOpen: () => false, supportModalOpen: false, confirmOpen: false,
     rankFilterOpen: false, playerOptionsOpen: false, detailModalOpen: false, discussionOpen: false,
-    selectedSidebarDisplay: () => icons, activeSidebar: () => sidebar,
+    selectedSidebarDisplay: () => icons, selectedLayout: () => null, activeSidebar: () => sidebar,
+    layoutSettings: {mode: () => 'desktop'},
     firstVisible: selector => selector.includes('startup-page-action') ? startupHistory : selector.includes('recommendation-direction-action') ? directionAll : selector.includes('locale-action') ? locale : selector.includes('app-update') ? visible.update ? update : null : selector.includes('recommendation-auto-cinema') ? visible.recommendationAutoCinema ? recommendationAutoCinema : null : selector.includes('auto-cinema') ? visible.autoCinema ? autoCinema : null : selector.includes('webos-audio') ? visible.webosAudio ? webosAudio : null : selector.includes('portrait-background') ? visible.portrait ? portraitBlack : null : selector.includes('episode-prefetch') ? visible.prefetch ? prefetchRange : null : selector.includes('playback-route') ? visible.route ? routeAuto : null : selector.includes('hevc-hardware') ? visible.hevc ? hevcAuto : null : selector.includes('playback-mode') ? visible.decode ? decode : null : null,
     moveWithinZone: (zone, current, direction) => zones[zone][zones[zone].indexOf(current) + (direction === 'left' ? -1 : 1)] || null
   });

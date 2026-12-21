@@ -1410,6 +1410,12 @@
   "ui.readingRecommendations": "正在讀取推薦",
   "ui.recommendationFailed": "推薦加載失敗",
   "ui.reselectChannelRetry": "，重新選擇頻道可重試。",
+  "settings.layoutTitle": "介面版面",
+  "settings.layoutDescription": "電視版面將導覽列移到頂部，放大文字與卡片，適合遠距離觀看。切換後立即生效。",
+  "settings.layoutDesktop": "電腦版面",
+  "settings.layoutTv": "電視版面",
+  "settings.currentDesktop": "目前：電腦版面",
+  "settings.currentTv": "目前：電視版面",
   "ui.more": "更多"
 };
 }(typeof window !== 'undefined' ? window : this));

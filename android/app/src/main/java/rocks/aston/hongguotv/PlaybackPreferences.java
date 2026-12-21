@@ -31,6 +31,14 @@ final class PlaybackPreferences {
     }
 
     @JavascriptInterface
+    public String readLayout() { return preferences.getString("layout", "desktop"); }
+
+    @JavascriptInterface
+    public void writeLayout(String value) {
+        writeEnum("layout", value, "invalid layout", "layout was not saved", "desktop", "tv");
+    }
+
+    @JavascriptInterface
     public String readStartupPage() { return preferences.getString("startupPage", "recommend"); }
 
     @JavascriptInterface

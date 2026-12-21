@@ -69,6 +69,7 @@
     localeActions: '.locale-action',
     recommendationDirection: '.recommendation-direction-action',
     sidebarDisplay: '.sidebar-display-action',
+    layoutActions: '.layout-action',
     startupPage: '.startup-page-action',
     autoCinema: '.auto-cinema-action',
     recommendationAutoCinema: '.recommendation-auto-cinema-action',
@@ -180,6 +181,20 @@
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
       });
       document.getElementById('sidebar-display-state').textContent = data.mode === 'icons' ? uiText('settings.currentIcons', '当前：仅显示图标') : uiText('settings.currentExpanded', '当前：展开显示');
+      syncNativePlayerBounds();
+    }
+  });
+  var layoutSettings = window.HongguoLayoutSettings.create({
+    storage: sidebarStorage,
+    bridge: window.HongguoTVPreferences,
+    render: function (data) {
+      document.body.setAttribute('data-layout', data.mode);
+      document.querySelectorAll('.layout-action').forEach(function (button) {
+        var selected = button.getAttribute('data-mode') === data.mode;
+        button.classList.toggle('account-primary', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      document.getElementById('layout-state').textContent = data.mode === 'tv' ? uiText('settings.currentTv', '当前：电视布局') : uiText('settings.currentDesktop', '当前：电脑布局');
       syncNativePlayerBounds();
     }
   });
@@ -1368,6 +1383,7 @@
     if (element.classList.contains('locale-action')) return 'localeActions';
     if (element.classList.contains('recommendation-direction-action')) return 'recommendationDirection';
     if (element.classList.contains('sidebar-display-action')) return 'sidebarDisplay';
+    if (element.classList.contains('layout-action')) return 'layoutActions';
     if (element.classList.contains('startup-page-action')) return 'startupPage';
     if (element.classList.contains('auto-cinema-action')) return 'autoCinema';
     if (element.classList.contains('recommendation-auto-cinema-action')) return 'recommendationAutoCinema';
@@ -1476,6 +1492,9 @@
   }
   function selectedSidebarDisplay() {
     return firstVisible('.sidebar-display-action[aria-pressed="true"]') || firstVisible('.sidebar-display-action');
+  }
+  function selectedLayout() {
+    return firstVisible('.layout-action[aria-pressed="true"]') || firstVisible('.layout-action');
   }
 
   function selectedLocale() {
@@ -1742,6 +1761,11 @@
       return null;
     }
     if (zone === 'sidebar') {
+      if (layoutSettings.mode() === 'tv') {
+        if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
+        if (direction === 'down') return firstContentFocus();
+        return null;
+      }
       if (direction === 'up' || direction === 'down') return moveWithinZone(zone, current, direction, true);
       if (direction === 'right') return firstContentFocus();
       return null;
@@ -1982,9 +2006,15 @@
       if (direction === 'down') return firstVisible('.startup-page-action[aria-pressed="true"]') || firstVisible('.startup-page-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action');
       return null;
     }
+    if (zone === 'layoutActions') {
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction, true);
+      if (direction === 'up') return activeSidebar();
+      if (direction === 'down') return selectedSidebarDisplay() || firstVisible('.sidebar-display-action') || activeSidebar();
+      return null;
+    }
     if (zone === 'startupPage') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
-      if (direction === 'up') return selectedSidebarDisplay() || activeSidebar();
+      if (direction === 'up') return selectedLayout() || selectedSidebarDisplay() || activeSidebar();
       if (direction === 'down') return firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || firstVisible('.app-update-action');
       return null;
     }
@@ -9800,6 +9830,11 @@
   document.querySelectorAll('.sidebar-display-action').forEach(function (button) {
     button.addEventListener('click', function () {
       if (!sidebarSettings.choose(button.getAttribute('data-mode'))) showNotice(uiText('settings.saveFailed', '设置未能保存，请重试。'));
+    });
+  });
+  document.querySelectorAll('.layout-action').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!layoutSettings.choose(button.getAttribute('data-mode'))) showNotice(uiText('settings.saveFailed', '设置未能保存，请重试。'));
     });
   });
   document.querySelectorAll('.startup-page-action').forEach(function (button) {

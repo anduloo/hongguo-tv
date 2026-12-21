@@ -1537,6 +1537,12 @@
     'ui.noReviews': 'レビューはありません。',
     'ui.noRelated': '関連おすすめはありません。',
     'ui.more': 'その他'
+    ,'settings.layoutTitle': '画面レイアウト'
+    ,'settings.layoutDescription': 'テレビレイアウトはナビゲーションを上部に移動し、文字とカードを拡大して遠くから見やすくします。切り替えは即時反映です。'
+    ,'settings.layoutDesktop': 'パソコン'
+    ,'settings.layoutTv': 'テレビ'
+    ,'settings.currentDesktop': '現在：パソコン'
+    ,'settings.currentTv': '現在：テレビ'
   });
   if (typeof module === 'object' && module.exports) module.exports = root.HongguoLocales;
 }(this));
